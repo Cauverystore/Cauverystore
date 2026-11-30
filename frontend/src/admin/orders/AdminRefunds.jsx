@@ -27,7 +27,7 @@ const AdminRefunds = () => {
       setLoading(false);
     };
     fetch();
-  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [page]);
 
   const handleAction = async (id, action) => {
     const done = action === "APPROVE";
