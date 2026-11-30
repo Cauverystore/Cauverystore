@@ -5,6 +5,7 @@ import com.cauverystore.repository.GstConfigurationRepository;
 import com.cauverystore.repository.ProductComplianceRepository;
 import com.cauverystore.repository.ProductRepository;
 import com.cauverystore.repository.SellerRegistrationRepository;
+import com.cauverystore.repository.UserRepository;
 import com.cauverystore.validation.ComplianceFormats;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +27,7 @@ import java.util.*;
  * It reuses the existing rules rather than restating them: the GST rate is resolved by
  * HsnClassificationService exactly as at publish time, a licence-locked category is checked by
  * ListingEligibilityService, and the seller's GSTIN is found the way checkout finds it (GST
- * configuration first, then registration).
+ * configuration first, then registration, then the store's own for products the store lists itself).
  *
  * Live products are scored, not hidden. The gate only acts when a product is about to become
  * visible to shoppers, unless an admin turns on {@link #SETTING_ENFORCE_LIVE}.
@@ -72,6 +73,7 @@ public class ProductComplianceService {
     private final GstConfigurationRepository gstConfigRepo;
     private final SellerRegistrationRepository sellerRegRepo;
     private final PlatformSettingsService settings;
+    private final SellerGstinResolver gstinResolver;
 
     // Store-wide defaults: details that are the same for every product, so nobody types them 300
     // times. They only fill blanks; anything saved on a product's own Compliance form wins.
@@ -87,7 +89,7 @@ public class ProductComplianceService {
     public ProductComplianceService(ProductRepository productRepo, ProductComplianceRepository complianceRepo,
                                     HsnClassificationService hsnClassification, ListingEligibilityService listingEligibility,
                                     GstConfigurationRepository gstConfigRepo, SellerRegistrationRepository sellerRegRepo,
-                                    PlatformSettingsService settings) {
+                                    PlatformSettingsService settings, UserRepository userRepo) {
         this.productRepo = productRepo;
         this.complianceRepo = complianceRepo;
         this.hsnClassification = hsnClassification;
@@ -95,6 +97,7 @@ public class ProductComplianceService {
         this.gstConfigRepo = gstConfigRepo;
         this.sellerRegRepo = sellerRegRepo;
         this.settings = settings;
+        this.gstinResolver = new SellerGstinResolver(gstConfigRepo, sellerRegRepo, userRepo);
     }
 
     // ------------------------------------------------------------------ settings and visibility
@@ -379,18 +382,32 @@ public class ProductComplianceService {
 
     public record SellerIdentity(String gstin, String businessName, String businessAddress) {}
 
-    /** The seller's GSTIN, name and address, found the way checkout finds the GSTIN. */
+    /**
+     * The seller's GSTIN, name and address, found the way checkout finds the GSTIN. A number that
+     * checkout would refuse is still returned, so the check can say it is wrong rather than missing.
+     */
     public SellerIdentity sellerIdentity(Long sellerId) {
         Optional<GstConfiguration> cfg = gstConfigRepo.findBySellerId(sellerId);
         Optional<SellerRegistration> reg = sellerRegRepo.findByUserId(sellerId);
-        String gstin = cfg.map(GstConfiguration::getGstin).filter(ProductComplianceService::has).orElse(null);
-        if (gstin == null) gstin = reg.map(SellerRegistration::getGstin).filter(ProductComplianceService::has).orElse(null);
+        Optional<GstConfiguration> store = gstinResolver.storeConfigFor(sellerId);
+        String gstin = gstinResolver.gstinOf(sellerId)
+                .or(() -> cfg.map(GstConfiguration::getGstin).filter(ProductComplianceService::has))
+                .or(() -> reg.map(SellerRegistration::getGstin).filter(ProductComplianceService::has))
+                .orElse(null);
         String name = reg.map(SellerRegistration::getBusinessName).filter(ProductComplianceService::has)
-                .orElse(cfg.map(g -> has(g.getTradeName()) ? g.getTradeName() : g.getLegalName()).orElse(null));
+                .or(() -> cfg.map(ProductComplianceService::businessName))
+                .or(() -> store.map(ProductComplianceService::businessName))
+                .orElse(null);
         String address = reg.map(r -> joinAddress(r.getBusinessAddress(), r.getCity(), r.getState(), r.getPincode()))
                 .filter(ProductComplianceService::has)
-                .orElse(cfg.map(GstConfiguration::getAddress).orElse(null));
+                .or(() -> cfg.map(GstConfiguration::getAddress))
+                .or(() -> store.map(GstConfiguration::getAddress))
+                .orElse(null);
         return new SellerIdentity(gstin, name, address);
+    }
+
+    private static String businessName(GstConfiguration g) {
+        return has(g.getTradeName()) ? g.getTradeName() : g.getLegalName();
     }
 
     private static String joinAddress(String... parts) {

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ComplianceDefaultsTest {
 
     private ProductComplianceService service() {
-        ProductComplianceService s = new ProductComplianceService(null, null, null, null, null, null, null);
+        ProductComplianceService s = new ProductComplianceService(null, null, null, null, null, null, null, null);
         s.defaultCareEmail = "support@cauverystore.in";
         s.defaultCarePhone = "";
         s.defaultMinOrderQty = 1;
