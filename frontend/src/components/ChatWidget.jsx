@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useWishlist } from "../context/WishlistContext";
-import { sendChatMessage, performChatAction } from "../services/chatService";
+import { sendChatMessage, performChatAction, sendToPerson, loadPersonChat } from "../services/chatService";
 import "../styles/chat-widget.css";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
@@ -48,6 +48,14 @@ const WELCOME = {
   quickReplies: ["Show me best sellers", "Any offers right now?", "Track my order", "Help"]
 };
 
+const TOKEN_KEY = "cs_person_chat";
+const readToken = () => {
+  try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+};
+const keepToken = (token) => {
+  try { token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY); } catch { /* storage blocked: the chat lasts until the page closes */ }
+};
+
 const ChatWidget = () => {
   const {
     t: tr
@@ -69,6 +77,67 @@ const ChatWidget = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const wishlist = useWishlist();
+
+  const { pathname } = useLocation();
+  // Talking to a person: on while personMode is true; the token survives a page change.
+  const [personMode, setPersonMode] = useState(() => !!readToken());
+  const [personMessages, setPersonMessages] = useState([]);
+  const [personNote, setPersonNote] = useState("");
+  const tokenRef = useRef(readToken());
+  // Reused when the visitor presses Send again after a failure, so the store keeps one copy.
+  const unsentRef = useRef(null);
+
+  const refreshPerson = useCallback(async () => {
+    const token = tokenRef.current;
+    if (!token) return;
+    try {
+      const { data } = await loadPersonChat(token);
+      if (tokenRef.current === token) setPersonMessages(data.items || []);
+    } catch (err) {
+      // The chat was removed, or belongs to another signed-in shopper: forget it here.
+      if (err?.response?.status === 404 && tokenRef.current === token) {
+        tokenRef.current = null;
+        keepToken(null);
+        setPersonMessages([]);
+        setPersonMode(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open || !personMode) return undefined;
+    refreshPerson();
+    const t = setInterval(() => { if (!document.hidden) refreshPerson(); }, 8000);
+    return () => clearInterval(t);
+  }, [open, personMode, refreshPerson]);
+
+  const sendPerson = async (text) => {
+    const trimmed = text.trim();
+    if (!trimmed || busy) return;
+    setBusy(true);
+    setPersonNote("");
+    if (unsentRef.current?.text !== trimmed) {
+      unsentRef.current = { text: trimmed, id: `${Date.now()}-${Math.random().toString(36).slice(2, 12)}` };
+    }
+    try {
+      const { data } = await sendToPerson(tokenRef.current, trimmed, unsentRef.current.id);
+      if (data?.token) {
+        tokenRef.current = data.token;
+        keepToken(data.token);
+      }
+      unsentRef.current = null;
+      setInput("");
+      await refreshPerson();
+    } catch (err) {
+      if (err?.response?.status === 404) {
+        tokenRef.current = null;
+        keepToken(null);
+      }
+      setPersonNote(i18n.t(err?.response?.status === 429 ? "chatWidget.personTooMany" : "chatWidget.personFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const closeWidget = useCallback(() => {
     setOpen(false);
@@ -131,7 +200,7 @@ const ChatWidget = () => {
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, busy, open]);
+  }, [messages, personMessages, personMode, busy, open]);
 
   useEffect(() => {
     if (open && messages.length === 0) {
@@ -265,10 +334,13 @@ const ChatWidget = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    sendText(input);
+    if (personMode) sendPerson(input);
+    else sendText(input);
   };
 
   const lastBotMessage = [...messages].reverse().find((m) => m.from === "bot");
+
+  if (/^\/messages-desk(\/|$)/.test(pathname)) return null;
 
   return (
     <>
@@ -290,7 +362,15 @@ const ChatWidget = () => {
           </div>
 
           <div className="cw-body" ref={scrollRef} aria-live="polite">
-            {messages.map((m) => (
+            {personMode && (
+              <div className="cw-row cw-bot"><div className="cw-bubble"><div className="cw-text">{tr("chatWidget.personIntro")}</div></div></div>
+            )}
+            {personMode && personMessages.map((m) => (
+              <div key={m.id} className={`cw-row ${m.from === "user" ? "cw-user" : "cw-bot"}`}>
+                <div className="cw-bubble"><div className="cw-text" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.text}</div></div>
+              </div>
+            ))}
+            {!personMode && messages.map((m) => (
               <div key={m.id} className={`cw-row cw-${m.from}`}>
                 <div className="cw-bubble">
                   <div className="cw-text">{m.text}</div>
@@ -315,7 +395,7 @@ const ChatWidget = () => {
                 </div>
               </div>
             ))}
-            {busy && (
+            {busy && !personMode && (
               <div className="cw-row cw-bot">
                 <div className="cw-bubble cw-typing">
                   <span />
@@ -326,13 +406,20 @@ const ChatWidget = () => {
             )}
           </div>
 
+          <div className="cw-person">
+            {personNote && <div role="alert">{personNote}</div>}
+            <button type="button" className="cw-chip" disabled={busy} onClick={() => { setPersonNote(""); setPersonMode((p) => !p); }}>
+              {tr(personMode ? "chatWidget.backToAssistant" : "chatWidget.talkToPerson")}
+            </button>
+          </div>
           <form className="cw-inputbar" onSubmit={handleSubmit}>
             <input
               ref={inputRef}
               className="cw-input"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={tr("chatWidget.askAboutProductsOrdersOffers")}
+              placeholder={tr(personMode ? "chatWidget.personPlaceholder" : "chatWidget.askAboutProductsOrdersOffers")}
+              maxLength={2000}
               disabled={busy}
               aria-label={tr("chatWidget.typeAMessage")}
             />

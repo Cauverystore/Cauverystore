@@ -9,6 +9,7 @@ Disallow: /wishlist
 Allow: /seller/register
 Disallow: /seller/
 Disallow: /admin/
+Disallow: /messages-desk
 Disallow: /super-admin/
 Disallow: /search
 Disallow: /api/

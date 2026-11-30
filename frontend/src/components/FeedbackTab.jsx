@@ -7,7 +7,7 @@ import "../styles/feedback-tab.css";
 
 const TYPES = ["FEEDBACK", "COMPLAINT", "SUGGESTION"];
 const MAX_SIDE = 1280; // photos are shrunk to this size before sending
-const STAFF_PAGES = /^\/(admin|seller|super-admin|executive)(\/|$)/;
+const STAFF_PAGES = /^\/(admin|messages-desk|seller|super-admin|executive)(\/|$)/;
 
 /** Shrinks a chosen photo to a JPEG of at most 1280px a side, so uploads stay small. */
 const shrinkPhoto = (file) =>

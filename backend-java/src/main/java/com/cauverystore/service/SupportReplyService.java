@@ -34,17 +34,17 @@ public class SupportReplyService {
 
     private static final Logger log = LoggerFactory.getLogger(SupportReplyService.class);
     private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
-    private static final int MAX_WORDS = 60;
+    static final int MAX_WORDS = 60;
     private static final int MAX_PER_SENDER_PER_DAY = 2;
     private static final int BATCH = 25;
 
-    private static final Pattern NEEDS_A_PERSON = Pattern.compile(
+    static final Pattern NEEDS_A_PERSON = Pattern.compile(
             "\\b(refunds?|refunded|returns?|returned|replace|replacement|exchange|cancel|cancell?ed|cancellation|damaged?|broken"
                     + "|defect|defective|wrong|missing|complain|complaint|complaints|fraud|scam|cheat|cheated|legal|court|consumer"
                     + "|police|lawyer|advocate|notice|charged|deducted|debited|money|payment|paid|invoice|gst|late|delay|delayed"
                     + "|not received|never received|did ?n.?t receive|not delivered|worst|angry|privacy|delete my|change my"
                     + "|change address|wholesale|bulk|supplier|partnership)\\b", Pattern.CASE_INSENSITIVE);
-    private static final Pattern ORDER_STATUS = Pattern.compile(
+    static final Pattern ORDER_STATUS = Pattern.compile(
             "where('?s| is) my (order|parcel|package|item)|\\btrack(ing)?\\b|\\border status\\b|status of my order|\\bdelivery status\\b"
                     + "|when will (my|the) (order|parcel|package|item)", Pattern.CASE_INSENSITIVE);
     private static final Pattern ORDER_NUMBER = Pattern.compile(
@@ -290,7 +290,7 @@ public class SupportReplyService {
         return out;
     }
 
-    private static int words(String s) {
+    static int words(String s) {
         String t = s.trim();
         return t.isEmpty() ? 0 : t.split("\\s+").length;
     }

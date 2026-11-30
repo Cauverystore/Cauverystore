@@ -30,8 +30,8 @@ import java.util.Set;
  * <h2>Delete vs. keep</h2>
  *
  * Personal details and anything only the shopper needs are removed or blanked: name, e-mail,
- * phone, profile picture, saved payment methods, wishlist, preferences, notifications and the
- * newsletter sign-up. The row in {@code users} stays, anonymised and locked, because orders,
+ * phone, profile picture, saved payment methods, wishlist, preferences, notifications, website
+ * chat messages and the newsletter sign-up. The row in {@code users} stays, anonymised and locked, because orders,
  * GST invoices, returns and refunds point at it and tax law requires those records to be kept.
  * The delivery addresses attached to past orders are kept for the same reason.
  *
@@ -80,6 +80,7 @@ public class AccountDeletionService {
     private final NewsletterSubscriptionRepository newsletterRepo;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
+    private final MessagingService messagingService;
 
     public AccountDeletionService(UserRepository userRepo,
                                   OrderRepository orderRepo,
@@ -89,7 +90,8 @@ public class AccountDeletionService {
                                   NotificationRepository notificationRepo,
                                   NewsletterSubscriptionRepository newsletterRepo,
                                   PasswordEncoder passwordEncoder,
-                                  AuditService auditService) {
+                                  AuditService auditService,
+                                  MessagingService messagingService) {
         this.userRepo = userRepo;
         this.orderRepo = orderRepo;
         this.wishlistRepo = wishlistRepo;
@@ -99,6 +101,7 @@ public class AccountDeletionService {
         this.newsletterRepo = newsletterRepo;
         this.passwordEncoder = passwordEncoder;
         this.auditService = auditService;
+        this.messagingService = messagingService;
     }
 
     @Transactional
@@ -154,6 +157,7 @@ public class AccountDeletionService {
         preferencesRepo.findByUser(user).ifPresent(preferencesRepo::delete);
         List<Notification> notifications = notificationRepo.findByUserIdOrderByCreatedAtDesc(id);
         notificationRepo.deleteAll(notifications);
+        messagingService.deleteForUser(id);
         if (oldEmail != null) {
             newsletterRepo.findByEmail(oldEmail).ifPresent(newsletterRepo::delete);
         }
