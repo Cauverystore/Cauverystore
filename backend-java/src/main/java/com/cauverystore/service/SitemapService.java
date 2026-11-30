@@ -114,7 +114,7 @@ public class SitemapService {
         // Categories: only ones with enough live stock to not look like a dead shelf.
         List<Category> categories = categoryRepository.findAll();
         for (Category category : categories) {
-            long liveCount = productRepository.countByCategoryAndActiveTrue(category);
+            long liveCount = productRepository.countVisibleByCategory(category);
             if (liveCount >= MIN_PRODUCTS_TO_LIST_CATEGORY) {
                 String slug = encode(category.getName());
                 LocalDateTime lastmod = category.getUpdatedAt() != null ? category.getUpdatedAt() : category.getCreatedAt();

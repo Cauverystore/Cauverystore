@@ -6,10 +6,11 @@ import { DEFAULT_LANG, SUPPORTED, getStoredLang, isUnprefixed, splitLang, storeL
 
 const SITE = "https://cauverystore.in";
 // Pages that should be offered to Google in every language (hreflang). Private/transactional pages are left out.
-// Kept in step with SitemapService: /faq (not /help, whose canonical is /faq) and no /offers while it is empty.
+// Kept in step with SitemapService: /faq (not /help, whose canonical is /faq),
+// /privacy-policy (not /policies, whose canonical is /privacy-policy) and no /offers while it is empty.
 // Product pages are left out on purpose: the sitemap lists a product only in the languages that have a
 // published translation, and it carries those hreflang links, so the page must not claim more than that.
-const ALTERNATE_OK = /^\/($|products$|category\/[^/]+$|about$|faq$|policies$|contact$|privacy-policy$|terms-and-conditions$|shipping-policy$|refund-policy$)/;
+const ALTERNATE_OK = /^\/($|products$|category\/[^/]+$|about$|faq$|contact$|privacy-policy$|terms-and-conditions$|shipping-policy$|refund-policy$)/;
 
 // Sign-in, account, cart and dashboard pages: nothing for a search engine to show, and several of them
 // render the homepage's title, so Google reports them as soft 404s or duplicates of the homepage.
