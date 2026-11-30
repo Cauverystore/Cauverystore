@@ -504,4 +504,113 @@ public class PaymentService {
         }
         return refundRepo.save(refund);
     }
+
+    /**
+     * Tries a failed order refund again, on the same refund record. Pressed by a person.
+     *
+     * The gateway is asked first what it has already refunded on this payment. A refund can fail
+     * here and still have gone through there (the answer was lost, or somebody refunded it in the
+     * Razorpay dashboard), and sending it again would pay the customer twice. When the gateway
+     * cannot answer that question, nothing is sent.
+     *
+     * @throws IllegalArgumentException when this refund must not be retried, with the reason
+     */
+    @Transactional
+    public Refund retryFailedRefund(Long refundId) {
+        Refund refund = refundRepo.findByIdForUpdate(refundId)
+                .orElseThrow(() -> new IllegalArgumentException("Refund not found"));
+        if (!"FAILED".equals(refund.getStatus())) {
+            throw new IllegalArgumentException("Only a failed refund can be tried again. This one is "
+                    + refund.getStatus() + ".");
+        }
+        if (refund.getReturnRequestId() != null) {
+            throw new IllegalArgumentException("This refund belongs to a return. Try it again from the Returns page.");
+        }
+        if (refund.getOrderId() == null || refund.getAmount() == null || refund.getAmount() <= 0) {
+            throw new IllegalArgumentException("This refund has no order, so it has to be refunded in Razorpay.");
+        }
+        Payment payment = paymentRepo.findByOrderId(refund.getOrderId()).orElse(null);
+        if (payment == null || payment.getRazorpayPaymentId() == null || isCodPayment(payment)) {
+            throw new IllegalArgumentException("This order has no online payment to send the money back to. "
+                    + "Pay the customer by bank transfer.");
+        }
+
+        // Counted across every other refund on the order, so the customer never gets more than they paid.
+        double alreadyOut = refundRepo.findByOrderId(refund.getOrderId()).stream()
+                .filter(r -> !r.getId().equals(refund.getId()) && r.getAmount() != null
+                        && !"FAILED".equals(r.getStatus()) && !"REJECTED".equals(r.getStatus()))
+                .mapToDouble(Refund::getAmount).sum();
+        double paid = payment.getAmount() != null ? payment.getAmount() : 0;
+        if (alreadyOut + refund.getAmount() > paid + 0.01) {
+            throw new IllegalArgumentException("This order already has a refund of Rs " + alreadyOut
+                    + " against a payment of Rs " + paid + ", so another Rs " + refund.getAmount()
+                    + " would pay the customer too much.");
+        }
+
+        int paise = (int) Math.round(refund.getAmount() * 100);
+        try {
+            JSONObject found = null;
+            for (JSONObject g : gatewayRefunds(payment.getRazorpayPaymentId())) {
+                if ("failed".equals(g.optString("status")) || isRecorded(refund.getOrderId(), g.optString("id"))) continue;
+                if (g.optInt("amount") == paise) { found = g; break; }
+                throw new IllegalStateException("Razorpay already has another refund on this payment that the "
+                        + "store does not know about. Check it in Razorpay first");
+            }
+            if (found != null) {
+                log.info("Refund {} was already made at Razorpay ({}) - recording it, not sending it again",
+                        refundId, found.optString("id"));
+            } else {
+                JSONObject request = new JSONObject();
+                request.put("amount", paise);
+                request.put("receipt", "REFUND-" + refundId);
+                found = sendGatewayRefund(payment.getRazorpayPaymentId(), request);
+            }
+            refund.setGatewayRefundId(found.optString("id", null));
+            refund.setStatus("processed".equals(found.optString("status")) ? "COMPLETED" : "PENDING");
+            refund.setRefundMethod("ORIGINAL_METHOD");
+            refund.setRefundDate(LocalDate.now());
+            refund.setExpectedCredit("5-7 business days to the original payment method");
+            refund.setReason(withoutGatewayError(refund.getReason()));
+        } catch (Exception e) {
+            log.error("Retry of refund {} failed (orderId={}, paymentId={}): {}", refundId, refund.getOrderId(),
+                    payment.getRazorpayPaymentId(), e.getMessage(), e);
+            refund.setReason(withGatewayError(refund.getReason(), e.getMessage()));
+        }
+        return refundRepo.save(refund);
+    }
+
+    private boolean isRecorded(Long orderId, String gatewayRefundId) {
+        return refundRepo.findByOrderId(orderId).stream()
+                .anyMatch(r -> gatewayRefundId.equals(r.getGatewayRefundId()));
+    }
+
+    private static final String GATEWAY_ERROR = "[Gateway refund failed: ";
+
+    static String withoutGatewayError(String reason) {
+        if (reason == null) return null;
+        int at = reason.indexOf(GATEWAY_ERROR);
+        return at < 0 ? reason : reason.substring(0, at).trim();
+    }
+
+    /** The latest error replaces the last one; the column holds 255 characters. */
+    static String withGatewayError(String reason, String message) {
+        String base = withoutGatewayError(reason);
+        String out = ((base == null || base.isBlank()) ? "" : base + " ") + GATEWAY_ERROR + message + "]";
+        return out.length() <= 255 ? out : out.substring(0, 255);
+    }
+
+    /** Every refund Razorpay holds against a payment. */
+    List<JSONObject> gatewayRefunds(String razorpayPaymentId) throws Exception {
+        JSONObject options = new JSONObject();
+        options.put("count", 100);
+        List<JSONObject> out = new java.util.ArrayList<>();
+        for (com.razorpay.Refund r : new RazorpayClient(keyId, keySecret).payments.fetchAllRefunds(razorpayPaymentId, options)) {
+            out.add(r.toJson());
+        }
+        return out;
+    }
+
+    JSONObject sendGatewayRefund(String razorpayPaymentId, JSONObject request) throws Exception {
+        return new RazorpayClient(keyId, keySecret).payments.refund(razorpayPaymentId, request).toJson();
+    }
 }

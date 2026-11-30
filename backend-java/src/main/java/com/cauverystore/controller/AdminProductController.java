@@ -123,9 +123,9 @@ public class AdminProductController {
         for (User u : userRepo.findByRole(Role.SELLER)) {
             java.util.Optional<SellerRegistration> reg = sellerRegRepo.findByUserId(u.getId());
             String gstin = gstConfigRepo.findBySellerId(u.getId()).map(GstConfiguration::getGstin).orElse(null);
-            if (gstin == null || gstin.length() < 2) gstin = reg.map(SellerRegistration::getGstin).orElse(null);
-            boolean hasGstin = gstin != null && gstin.length() >= 2;
-            String stateCode = hasGstin ? gstin.substring(0, 2) : null;
+            if (!com.cauverystore.util.GstComplianceUtil.hasValidCheckDigit(gstin)) gstin = reg.map(SellerRegistration::getGstin).orElse(null);
+            boolean hasGstin = com.cauverystore.util.GstComplianceUtil.hasValidCheckDigit(gstin);
+            String stateCode = hasGstin ? gstin.trim().substring(0, 2) : null;
             String business = reg.map(SellerRegistration::getBusinessName).orElse(null);
             Map<String, Object> m = new java.util.LinkedHashMap<>();
             m.put("id", u.getId());

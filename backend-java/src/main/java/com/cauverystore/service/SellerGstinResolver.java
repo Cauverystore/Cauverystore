@@ -6,6 +6,7 @@ import com.cauverystore.entities.SellerRegistration;
 import com.cauverystore.repository.GstConfigurationRepository;
 import com.cauverystore.repository.SellerRegistrationRepository;
 import com.cauverystore.repository.UserRepository;
+import com.cauverystore.util.GstComplianceUtil;
 
 import java.util.Optional;
 
@@ -40,11 +41,11 @@ public class SellerGstinResolver {
         Optional<String> own = configRepo.findBySellerId(sellerId)
                 .map(GstConfiguration::getGstin)
                 .filter(SellerGstinResolver::usable);
-        if (own.isPresent()) return own.map(String::trim);
+        if (own.isPresent()) return own.map(SellerGstinResolver::clean);
         Optional<String> registered = sellerRegRepo.findByUserId(sellerId)
                 .map(SellerRegistration::getGstin)
                 .filter(SellerGstinResolver::usable);
-        if (registered.isPresent()) return registered.map(String::trim);
+        if (registered.isPresent()) return registered.map(SellerGstinResolver::clean);
         return isStoreStaff(sellerId) ? storeGstin() : Optional.empty();
     }
 
@@ -54,7 +55,7 @@ public class SellerGstinResolver {
                 .filter(c -> c.getSellerId() == null)
                 .map(GstConfiguration::getGstin)
                 .filter(SellerGstinResolver::usable)
-                .map(String::trim)
+                .map(SellerGstinResolver::clean)
                 .findFirst();
     }
 
@@ -65,7 +66,15 @@ public class SellerGstinResolver {
                 .orElse(false);
     }
 
+    /**
+     * A made-up or mistyped number counts as no number: it would otherwise be printed on real tax
+     * invoices. Checkout then refuses the order before any money is taken.
+     */
     private static boolean usable(String gstin) {
-        return gstin != null && gstin.trim().length() >= 2;
+        return GstComplianceUtil.hasValidCheckDigit(gstin);
+    }
+
+    private static String clean(String gstin) {
+        return gstin.trim().toUpperCase();
     }
 }

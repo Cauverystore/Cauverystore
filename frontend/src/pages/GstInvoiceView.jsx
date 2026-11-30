@@ -154,7 +154,7 @@ const GstInvoiceView = () => {
           api.get(`/api/gst/invoice/${id}`),
           api.get("/api/gst/configurations"),
         ]);
-        if (invRes.status === "fulfilled") setInvoice(invRes.value.data);
+        if (invRes.status === "fulfilled") setInvoice(invRes.value.data?.invoice || invRes.value.data);
         else if (invRes.reason?.response?.status === 403) setError("Access denied: You do not have permission to view this invoice.");
         else setError("Failed to load invoice");
         if (cfgRes.status === "fulfilled") setConfigs(cfgRes.value.data.configurations || []);
@@ -220,14 +220,14 @@ const GstInvoiceView = () => {
                 <h3>Seller (Supplier)</h3>
                 <div className="giv-party-name">{invoice.sellerLegalName || sellerConfig?.legalName || "Cauvery Store"}</div>
                 <div className="giv-party-detail">{invoice.sellerAddress || sellerConfig?.address || ""}</div>
-                <div className="giv-party-gstin">GSTIN: {invoice.sellerGstin}</div>
+                <div className="giv-party-gstin">GSTIN: {invoice.sellerGstin || "-"}</div>
                 {sellerConfig?.stateName && <div className="giv-party-detail" style={{ marginTop: "0.2rem", fontSize: "0.78rem" }}>{sellerConfig.stateName} ({sellerConfig.stateCode})</div>}
               </div>
               <div className="giv-party-box">
                 <h3>Buyer (Recipient)</h3>
                 <div className="giv-party-name">{invoice.buyerName}</div>
                 <div className="giv-party-detail">{invoice.buyerAddress}</div>
-                <div className="giv-party-gstin">{invoice.buyerGstin === "URP" ? "GSTIN: URP (Unregistered Person)" : "GSTIN: " + invoice.buyerGstin}</div>
+                <div className="giv-party-gstin">{!invoice.buyerGstin || invoice.buyerGstin === "URP" ? "GSTIN: URP (Unregistered Person)" : "GSTIN: " + invoice.buyerGstin}</div>
                 {invoice.buyerGstin && invoice.buyerGstin !== "URP" && <div className="giv-party-detail" style={{ marginTop: "0.2rem", fontSize: "0.78rem", color: "#00788C" }}>ITC Eligible: Yes (B2B)</div>}
               </div>
               {invoice.deliveryAddress && (

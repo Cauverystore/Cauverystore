@@ -29,7 +29,7 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class SellerGstinResolverTest {
 
-    private static final String STORE_GSTIN = "33ABCDE1234F1Z5";
+    private static final String STORE_GSTIN = "33ABCDE1234F1Z7";
 
     @Mock private GstConfigurationRepository configRepo;
     @Mock private SellerRegistrationRepository sellerRegRepo;
@@ -62,22 +62,22 @@ class SellerGstinResolverTest {
     @Test
     void sellersOwnConfigurationComesFirst() {
         GstConfiguration own = new GstConfiguration();
-        own.setGstin("29PQRST5678K1Z2");
+        own.setGstin("29PQRST5678K1ZY");
         when(configRepo.findBySellerId(5L)).thenReturn(Optional.of(own));
         storeRegistration(STORE_GSTIN);
         user(5L, Role.ADMIN);
 
-        assertEquals(Optional.of("29PQRST5678K1Z2"), resolver.gstinOf(5L));
+        assertEquals(Optional.of("29PQRST5678K1ZY"), resolver.gstinOf(5L));
     }
 
     @Test
     void sellerRegistrationIsTheFallback() {
         SellerRegistration reg = new SellerRegistration();
-        reg.setGstin(" 27LMNOP4321Q1Z9 ");
+        reg.setGstin(" 27LMNOP4321Q1Z4 ");
         when(sellerRegRepo.findByUserId(6L)).thenReturn(Optional.of(reg));
         user(6L, Role.SELLER);
 
-        assertEquals(Optional.of("27LMNOP4321Q1Z9"), resolver.gstinOf(6L));
+        assertEquals(Optional.of("27LMNOP4321Q1Z4"), resolver.gstinOf(6L));
     }
 
     @Test
@@ -101,7 +101,7 @@ class SellerGstinResolverTest {
     @Test
     void aSellersConfigurationIsNotMistakenForTheStores() {
         GstConfiguration sellersRow = new GstConfiguration();
-        sellersRow.setGstin("29PQRST5678K1Z2");
+        sellersRow.setGstin("29PQRST5678K1ZY");
         sellersRow.setSellerId(44L);
         when(configRepo.findByIsActiveTrue()).thenReturn(List.of(sellersRow));
         user(1L, Role.SUPER_ADMIN);
@@ -115,5 +115,21 @@ class SellerGstinResolverTest {
 
         assertEquals(Optional.empty(), resolver.gstinOf(1L));
         assertEquals(Optional.empty(), resolver.gstinOf(null));
+    }
+
+    @Test
+    void aMadeUpNumberIsNoNumber() {
+        storeRegistration("33ABCDE1234F1Z5"); // right shape, wrong check digit
+        user(1L, Role.SUPER_ADMIN);
+        GstConfiguration own = new GstConfiguration();
+        own.setGstin("29PQRST5678K1Z0");
+        when(configRepo.findBySellerId(5L)).thenReturn(Optional.of(own));
+        SellerRegistration reg = new SellerRegistration();
+        reg.setGstin("27LMNOP4321Q1Z0");
+        when(sellerRegRepo.findByUserId(6L)).thenReturn(Optional.of(reg));
+
+        assertEquals(Optional.empty(), resolver.gstinOf(1L));
+        assertEquals(Optional.empty(), resolver.gstinOf(5L));
+        assertEquals(Optional.empty(), resolver.gstinOf(6L));
     }
 }

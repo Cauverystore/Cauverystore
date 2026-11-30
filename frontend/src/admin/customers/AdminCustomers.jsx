@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import api from "../../api/axios";
 import Pagination from "../../components/Pagination";
-import { showMessage } from "../../components/ConfirmDialog";
+import { confirmAction, showMessage } from "../../components/ConfirmDialog";
 
 const AdminCustomers = () => {
   const [customers, setCustomers] = useState([]);
@@ -31,6 +31,8 @@ const AdminCustomers = () => {
   }, [customers, search, segment]);
 
   const handleBlock = async (id, isBlocked) => {
+    if (!await confirmAction(isBlocked ? "Unblock this person? They will be able to sign in again."
+      : "Block this person? They will not be able to sign in.", { confirmLabel: isBlocked ? "Unblock" : "Block", danger: !isBlocked })) return;
     try {
       if (isBlocked) await api.put(`/api/admin/users/${id}/unblock`);
       else await api.put(`/api/admin/users/${id}/block`);
@@ -40,6 +42,7 @@ const AdminCustomers = () => {
   };
 
   const handleRole = async (id, role) => {
+    if (!await confirmAction(`Change this person's role to ${role}? They get that role's access at once.`)) return;
     try { await api.put(`/api/admin/users/${id}/role?role=${role}`);
       const r = await api.get("/api/admin/users");
       setCustomers(Array.isArray(r.data) ? r.data : []);

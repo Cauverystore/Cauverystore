@@ -49,6 +49,7 @@ public class ProductService {
 
     private final HsnClassificationService hsnClassificationService;
     private final ListingEligibilityService listingEligibility;
+    private final ImagePipelineClient imagePipeline;
 
     // The compliance publish gate. Set by the container; absent in tests that build this by hand.
     private ProductComplianceService compliance;
@@ -118,7 +119,9 @@ public class ProductService {
                           ProductDiscountRepository productDiscountRepo,
                           OrderItemRepository orderItemRepo,
                           HsnClassificationService hsnClassificationService,
-                          ListingEligibilityService listingEligibility) {
+                          ListingEligibilityService listingEligibility,
+                          ImagePipelineClient imagePipeline) {
+        this.imagePipeline = imagePipeline;
         this.productRepo = productRepo;
         this.listingEligibility = listingEligibility;
         this.hsnClassificationService = hsnClassificationService;
@@ -402,7 +405,6 @@ public class ProductService {
 
                     // Photo links: one per column, though a cell may also hold several separated
                     // by commas. The first photo that downloads becomes the main one.
-                    boolean firstImage = true;
                     for (int col : imageCols) {
                         String cell = getCell(row, col);
                         if (cell == null || cell.isEmpty()) continue;
@@ -410,8 +412,7 @@ public class ProductService {
                             imgUrl = imgUrl.trim();
                             if (imgUrl.isEmpty()) continue;
                             try {
-                                downloadAndSaveImage(saved.getId(), imgUrl, firstImage);
-                                firstImage = false;
+                                downloadAndSaveImage(saved.getId(), imgUrl);
                             } catch (Exception imgEx) {
                                 imageErrors.add("Row " + (r + 1) + " (" + (p.getName() != null ? p.getName() : "unknown") + "): image " + imgUrl + " failed - " + imgEx.getMessage());
                             }
@@ -517,7 +518,7 @@ public class ProductService {
         return Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
-    private void downloadAndSaveImage(Long productId, String imageUrl, boolean isMain) {
+    private void downloadAndSaveImage(Long productId, String imageUrl) {
         String cleanUrl = imageUrl.trim();
         try {
             java.net.URL url = new java.net.URL(cleanUrl);
@@ -536,42 +537,12 @@ public class ProductService {
                 conn.disconnect();
                 throw new RuntimeException("URL does not point to an image (Content-Type: " + contentType + ")");
             }
-            Path uploadDir = getUploadDir();
-            Files.createDirectories(uploadDir);
             byte[] imageBytes;
             try (java.io.InputStream in = conn.getInputStream()) {
                 imageBytes = in.readAllBytes();
             }
             conn.disconnect();
-
-            String uuid = UUID.randomUUID().toString();
-            String filename = uuid + ".jpg";
-            String thumbFilename = uuid + "_thumb.jpg";
-
-            BufferedImage original = ImageIO.read(new java.io.ByteArrayInputStream(imageBytes));
-            if (original != null) {
-                BufferedImage resized = resizeImage(original, 1200);
-                writeJpeg(resized, uploadDir.resolve(filename), 0.85f);
-                BufferedImage thumb = createSquareThumbnail(original, 400);
-                writeJpeg(thumb, uploadDir.resolve(thumbFilename), 0.8f);
-            } else {
-                String ext = ".jpg";
-                if (contentType.contains("png")) ext = ".png";
-                else if (contentType.contains("webp")) ext = ".webp";
-                filename = uuid + ext;
-                Files.write(uploadDir.resolve(filename), imageBytes);
-            }
-
-            ProductImage image = new ProductImage();
-            Product p = new Product();
-            p.setId(productId);
-            image.setProduct(p);
-            image.setUrl("/uploads/" + filename);
-            if (original != null) {
-                image.setThumbUrl("/uploads/" + thumbFilename);
-            }
-            image.setMain(isMain);
-            productImageRepo.save(image);
+            storeImage(productId, imageBytes);
         } catch (Exception e) {
             throw new RuntimeException("Failed to download image: " + e.getMessage());
         }
@@ -1011,8 +982,15 @@ public class ProductService {
         return productImageRepo.save(image);
     }
 
+    /** Keeps a photo on the image server, never on this server's own disk (wiped on every update). */
+    private ProductImage storeImage(Long productId, byte[] bytes) {
+        ImagePipelineClient.Stored s = imagePipeline.store(productId, bytes);
+        return attachImageUrls(productId, s.preview(), s.thumbnail(), s.zoom(), s.original());
+    }
+
+    @CacheEvict(value = "products", allEntries = true)
     public ProductImage uploadImage(Long productId, MultipartFile file) {
-        Product p = getProductById(productId);
+        getProductById(productId); // the product must exist
         String contentType = file.getContentType();
         if (contentType == null || !contentType.startsWith("image/")) {
             throw new RuntimeException("Only image files are allowed");
@@ -1020,60 +998,11 @@ public class ProductService {
         if (file.isEmpty()) {
             throw new RuntimeException("File is empty");
         }
-        String uuid = UUID.randomUUID().toString();
-        String filename = uuid + ".jpg";
-        String thumbFilename = uuid + "_thumb.jpg";
-        boolean hasResize = false;
         try {
-            Path uploadDir = getUploadDir();
-            Files.createDirectories(uploadDir);
-            BufferedImage original = ImageIO.read(file.getInputStream());
-            if (original != null) {
-                hasResize = true;
-                BufferedImage resized = resizeImage(original, 1200);
-                writeJpeg(resized, uploadDir.resolve(filename), 0.85f);
-                BufferedImage thumb = createSquareThumbnail(original, 400);
-                writeJpeg(thumb, uploadDir.resolve(thumbFilename), 0.8f);
-            } else {
-                String ext = ".jpg";
-                String origName = file.getOriginalFilename();
-                if (origName != null && origName.contains(".")) {
-                    ext = origName.substring(origName.lastIndexOf("."));
-                }
-                filename = uuid + ext;
-                Path target = uploadDir.resolve(filename);
-                Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
-            }
+            return storeImage(productId, file.getBytes());
         } catch (Exception e) {
             throw new RuntimeException("Failed to save image file: " + e.getMessage());
         }
-        int nextOrder = (int) productImageRepo.countByProduct_Id(productId);
-        ProductImage image = new ProductImage();
-        image.setProduct(p);
-        image.setUrl("/uploads/" + filename);
-        if (hasResize) {
-            image.setThumbUrl("/uploads/" + thumbFilename);
-        }
-        image.setSortOrder(nextOrder);
-        if (nextOrder == 0) { // database count, not a possibly cached p.getImages()
-            image.setMain(true);
-        }
-        return productImageRepo.save(image);
-    }
-
-    private BufferedImage resizeImage(BufferedImage img, int maxDim) {
-        int w = img.getWidth(), h = img.getHeight();
-        if (w <= maxDim && h <= maxDim) return img;
-        double scale = Math.min((double) maxDim / w, (double) maxDim / h);
-        int nw = (int) (w * scale), nh = (int) (h * scale);
-        BufferedImage resized = new BufferedImage(nw, nh, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = resized.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.drawImage(img, 0, 0, nw, nh, null);
-        g.dispose();
-        return resized;
     }
 
     private BufferedImage createSquareThumbnail(BufferedImage img, int size) {

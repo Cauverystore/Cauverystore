@@ -3,17 +3,7 @@ package com.cauverystore.service;
 import com.cauverystore.entities.AgentJob;
 import com.cauverystore.repository.AgentJobRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.ByteArrayResource;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestTemplate;
 
 import java.io.InputStream;
 import java.net.URI;
@@ -44,22 +34,16 @@ public class SupplierPhotoService {
 
     private final AgentJobRepository jobs;
     private final ProductService products;
-    private final String imageServiceUrl;
-    private final RestTemplate imageService;
+    private final ImagePipelineClient images;
     private final HttpClient http = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NEVER)
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
-    public SupplierPhotoService(AgentJobRepository jobs, ProductService products,
-                                @Value("${app.image-service.url:http://localhost:9092}") String imageServiceUrl) {
+    public SupplierPhotoService(AgentJobRepository jobs, ProductService products, ImagePipelineClient images) {
         this.jobs = jobs;
         this.products = products;
-        this.imageServiceUrl = imageServiceUrl;
-        SimpleClientHttpRequestFactory f = new SimpleClientHttpRequestFactory();
-        f.setConnectTimeout(5000);
-        f.setReadTimeout(30000);
-        this.imageService = new RestTemplate(f);
+        this.images = images;
     }
 
     /** The supplier photo links stored for this product's draft (empty if it did not come from an agent). */
@@ -113,9 +97,8 @@ public class SupplierPhotoService {
             String link = links.get(i);
             try {
                 Photo p = download(link);
-                Map<?, ?> sizes = upload(p, productId, "supplier-photo-" + (i + 1) + "." + TYPES.get(p.type()));
-                products.attachImageUrls(productId, str(sizes.get("preview_url")), str(sizes.get("thumbnail_url")),
-                        str(sizes.get("zoom_url")), str(sizes.get("original_url")));
+                ImagePipelineClient.Stored sizes = images.store(productId, p.bytes());
+                products.attachImageUrls(productId, sizes.preview(), sizes.thumbnail(), sizes.zoom(), sizes.original());
                 added++;
             } catch (Exception e) {
                 failed.add("Photo " + (i + 1) + ": " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
@@ -144,30 +127,5 @@ public class SupplierPhotoService {
             if (bytes.length == 0) throw new IllegalStateException("empty file");
             return new Photo(bytes, type);
         }
-    }
-
-    private Map<?, ?> upload(Photo p, Long productId, String name) {
-        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
-        HttpHeaders part = new HttpHeaders();
-        part.setContentType(MediaType.parseMediaType(p.type()));
-        body.add("image", new HttpEntity<>(new ByteArrayResource(p.bytes()) {
-            @Override
-            public String getFilename() {
-                return name;
-            }
-        }, part));
-        body.add("product_id", String.valueOf(productId));
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        ResponseEntity<Map> resp = imageService.postForEntity(imageServiceUrl + "/upload-image",
-                new HttpEntity<>(body, headers), Map.class);
-        if (resp.getBody() == null || resp.getBody().get("preview_url") == null) {
-            throw new IllegalStateException("the image server did not accept it");
-        }
-        return resp.getBody();
-    }
-
-    private static String str(Object o) {
-        return o == null ? null : String.valueOf(o);
     }
 }

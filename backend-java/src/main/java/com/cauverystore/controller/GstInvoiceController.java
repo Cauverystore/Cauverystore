@@ -69,6 +69,10 @@ public class GstInvoiceController {
         String deliveryStateCode = (String) body.get("deliveryStateCode");
         if (orderId == null) return ResponseEntity.badRequest().body(Map.of("error", "orderId is required"));
         if (gstin == null) return ResponseEntity.badRequest().body(Map.of("error", "gstin is required"));
+        if (!com.cauverystore.util.GstComplianceUtil.hasValidCheckDigit(gstin)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "'" + gstin + "' is not a genuine GSTIN "
+                    + "(its check digit is wrong), so it cannot be printed on an invoice."));
+        }
         try {
             return ResponseEntity.ok(gstService.generateInvoiceFromOrder(orderId, userId, gstin, buyerGstin, deliveryStateCode));
         } catch (Exception e) {

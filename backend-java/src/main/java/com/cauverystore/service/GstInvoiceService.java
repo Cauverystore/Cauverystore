@@ -738,6 +738,10 @@ public class GstInvoiceService {
             throw new RuntimeException("orderIds are required");
         }
         GstComplianceUtil.validateGstin(gstin);
+        if (!GstComplianceUtil.hasValidCheckDigit(gstin)) {
+            throw new IllegalArgumentException("'" + gstin + "' is not a genuine GSTIN (its check digit is wrong), "
+                    + "so it cannot be printed on an invoice.");
+        }
         int generated = 0;
         List<Map<String, Object>> results = new ArrayList<>();
         for (Long orderId : orderIds) {
