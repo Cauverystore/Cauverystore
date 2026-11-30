@@ -93,7 +93,9 @@ const Home = () => {
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
-    Promise.all([api.get("/api/products"), api.get("/api/categories")])
+    // Only categories with products on sale, so the tiles never lead to an empty page. Losing the
+    // tiles must not lose the products too.
+    Promise.all([api.get("/api/products"), api.get("/api/categories/with-products").catch(() => ({ data: [] }))])
       .then(([p, c]) => {
         setAllProducts(Array.isArray(p.data) ? p.data : []);
         setCategories(Array.isArray(c.data) ? c.data : []);

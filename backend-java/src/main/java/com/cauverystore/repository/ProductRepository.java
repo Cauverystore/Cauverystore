@@ -82,8 +82,9 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     long countByCategory(Category category);
 
-    /** Only products a shopper can actually see - used to decide whether a category/section is worth listing (sitemap, homepage). */
-    long countByCategoryAndActiveTrue(Category category);
+    /** Only products a shopper can actually see (active and approved) - used to decide whether a category is worth listing in the sitemap. */
+    @Query("SELECT COUNT(p) FROM Product p WHERE p.category = :category AND p.active=true AND (p.approvalStatus IS NULL OR LOWER(p.approvalStatus) = 'approved')")
+    long countVisibleByCategory(@Param("category") Category category);
 
     /** Categories that hold at least one product a shopper can see (active and approved) - for the storefront menu. */
     @Query("SELECT DISTINCT p.category FROM Product p WHERE p.category IS NOT NULL AND p.active=true AND (p.approvalStatus IS NULL OR LOWER(p.approvalStatus) = 'approved')")
