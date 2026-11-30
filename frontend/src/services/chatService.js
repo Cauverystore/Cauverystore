@@ -22,5 +22,11 @@ export const sendChatMessage = (message, history = [], context = {}) =>
 
 export const performChatAction = (payload) => withRetry(() => api.post("/api/chat/action", { action: payload }));
 
+// "Talk to a person". The token is this visitor's key to their own chat; clientId stops a retry sending twice.
+const personHeaders = (token) => (token ? { headers: { "X-Chat-Token": token } } : {});
+export const sendToPerson = (token, text, clientId) =>
+  withRetry(() => api.post("/api/messages/web", { text, clientId }, personHeaders(token)));
+export const loadPersonChat = (token) => api.get("/api/messages/web", personHeaders(token));
+
 const chatService = { sendChatMessage, performChatAction };
 export default chatService;

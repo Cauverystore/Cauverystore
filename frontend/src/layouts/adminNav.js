@@ -52,6 +52,7 @@ export const ADMIN_NAV_SECTIONS = [
   { id: "customers", label: "Customers & support", links: [
     { to: "/admin/customers", label: "Customers", icon: Users, module: "customers" },
     { to: "/admin/addresses", label: "Addresses", icon: MapPin, module: "addresses" },
+    { to: "/messages-desk", label: "Messages", icon: MessageSquare, module: "support" },
     { to: "/admin/inbox", label: "Inbox", icon: Inbox, module: "support" },
     { to: "/admin/feedback", label: "Feedback", icon: MessageSquare, module: "support" },
     { to: "/admin/support-tickets", label: "Support Tickets", icon: Ticket, module: "support" },

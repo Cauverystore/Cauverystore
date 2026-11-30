@@ -82,6 +82,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/email/inbound").permitAll()
                 // Separate agents service - checked against AGENTS_TOKEN in AgentApiController.
                 .requestMatchers("/api/agent/**").permitAll()
+                // Customer messages: Telegram secret / Meta signature are checked in MessageWebhookController;
+                // the website chat uses a secret token and rate limits.
+                .requestMatchers("/api/messages/telegram", "/api/messages/meta", "/api/messages/web").permitAll()
                 .requestMatchers("/api/support-tickets/**").authenticated()
                 .requestMatchers("/api/payment-methods/**").authenticated()
                 .requestMatchers("/error").permitAll()

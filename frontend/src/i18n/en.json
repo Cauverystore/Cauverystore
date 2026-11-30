@@ -467,6 +467,12 @@
     "freeDeliveryEmpty": "The delivery charge depends on the parcel weight and is shown before you pay."
   },
   "chatWidget": {
+    "talkToPerson": "Talk to a person",
+    "backToAssistant": "Back to the assistant",
+    "personIntro": "Write your message and our team will reply here. We may not reply at once, so please come back to this chat on the same device. Please do not share passwords, OTPs or card details.",
+    "personPlaceholder": "Write to our team",
+    "personFailed": "Your message was not sent. Please try again.",
+    "personTooMany": "Too many messages. Please try again later.",
     "hiIMTheCauvery": "Hi! I'm the Cauvery Store assistant. I can help you find products, check your cart & wishlist, track orders, and share the latest offers. What would you like to do?",
     "cauveryStoreAssistantChat": "Cauvery Store assistant chat",
     "cauveryStoreAssistant": "Cauvery Store Assistant",

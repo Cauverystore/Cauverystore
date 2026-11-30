@@ -18,7 +18,7 @@ export const SUPPORTED = FALLBACK_LANGUAGES.map((l) => l.code);
 const STORAGE_KEY = "cs_lang";
 
 // Areas that stay English-only and are never given a language prefix (staff tools, payment return pages).
-const UNPREFIXED = /^\/(admin|super-admin|seller\/(dashboard|products|inventory|orders|store|team|payouts|analytics|gst-)|executive|order-success)(\/|$)/;
+const UNPREFIXED = /^\/(admin|messages-desk|super-admin|seller\/(dashboard|products|inventory|orders|store|team|payouts|analytics|gst-)|executive|order-success)(\/|$)/;
 
 export function isSupported(code) {
   return SUPPORTED.includes(code);

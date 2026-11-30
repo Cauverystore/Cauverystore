@@ -139,6 +139,7 @@ const PaymentMethods = lazy(() => import("./pages/PaymentMethods"));
 const AdminBanners = lazy(() => import("./admin/banners/AdminBanners"));
 const AdminFaq = lazy(() => import("./admin/faq/AdminFaq"));
 const AdminSupportTickets = lazy(() => import("./admin/support/AdminSupportTickets"));
+const MessagesDesk = lazy(() => import("./pages/messages/MessagesDesk"));
 const AdminInbox = lazy(() => import("./admin/support/AdminInbox"));
 const AdminFeedback = lazy(() => import("./admin/support/AdminFeedback"));
 const AdminNewsletter = lazy(() => import("./admin/newsletter/AdminNewsletter"));
@@ -282,6 +283,7 @@ function App() {
             <Route path="gst-compliance" element={<GstCompliance />} />
           </Route>
 
+          <Route path="/messages-desk" element={<ProtectedRoute requiredRole={["ADMIN","SUPER_ADMIN"]}><MessagesDesk /></ProtectedRoute>} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/admin/unauthorized" element={<div style={{ padding: "3rem", textAlign: "center" }}><h2>{i18n.t("msgs.unauthorizedTitle")}</h2><p>{i18n.t("msgs.unauthorizedBody")}</p></div>} />
 

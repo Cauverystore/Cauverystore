@@ -398,3 +398,15 @@
     animation: none;
   }
 }
+
+.cw-person {
+  padding: 0.5rem 0.7rem 0;
+  background: #ffffff;
+  font-size: 0.8rem;
+  color: #9b1c13;
+  flex-shrink: 0;
+}
+
+.cw-person .cw-chip {
+  min-height: 32px;
+}
