@@ -4,6 +4,8 @@ import { Capacitor } from '@capacitor/core';
 import { useAuth } from '../../context/AuthContext';
 import GoogleAuthNative from '../../utils/googleAuthNative';
 import '../../styles/auth.css';
+import { Helmet } from "react-helmet-async";
+import { canonicalFor } from "../../i18n/canonical";
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n";
 import useAltText from "../../hooks/useAltText";
@@ -397,6 +399,11 @@ const Login = () => {
 
   return (
     <div className="auth-page">
+      <Helmet>
+        <title>{`${t("nav.signIn")} | Cauvery Store`}</title>
+        <meta name="description" content={t("login.signInToYourAccount")} />
+        <link rel="canonical" href={canonicalFor("/login")} />
+      </Helmet>
       <div className="auth-container">
         <div className="auth-card">
           <div className="auth-header">

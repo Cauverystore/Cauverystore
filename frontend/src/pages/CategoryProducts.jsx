@@ -138,8 +138,9 @@ const CategoryProducts = () => {
         <title>{pageTitle}</title>
         <meta name="description" content={seoCopy.metaDescription} />
         <link rel="canonical" href={canonicalUrl} />
-        {/* An empty or made-up category is a thin page: keep it out of search results. */}
-        {!loading && !error && products.length === 0 && <meta name="robots" content="noindex, follow" />}
+        {/* Real categories are indexable even while empty (owner's choice, 2026-11-30). One that could
+            not be confirmed as real stays out of search results. */}
+        {known !== true && !loading && !error && products.length === 0 && <meta name="robots" content="noindex, follow" />}
         <meta property="og:title" content={pageTitle} />
         <meta property="og:description" content={seoCopy.metaDescription} />
         <meta property="og:type" content="website" />
