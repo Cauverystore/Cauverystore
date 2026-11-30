@@ -51,11 +51,17 @@ public class SellerGstinResolver {
 
     /** The store's own registration: the active GST configuration with no seller attached. */
     public Optional<String> storeGstin() {
+        return storeConfig().map(GstConfiguration::getGstin).map(SellerGstinResolver::clean);
+    }
+
+    /** The store's own registration when this seller is store staff; a real seller never gets it. */
+    public Optional<GstConfiguration> storeConfigFor(Long sellerId) {
+        return sellerId != null && isStoreStaff(sellerId) ? storeConfig() : Optional.empty();
+    }
+
+    private Optional<GstConfiguration> storeConfig() {
         return configRepo.findByIsActiveTrue().stream()
-                .filter(c -> c.getSellerId() == null)
-                .map(GstConfiguration::getGstin)
-                .filter(SellerGstinResolver::usable)
-                .map(SellerGstinResolver::clean)
+                .filter(c -> c.getSellerId() == null && usable(c.getGstin()))
                 .findFirst();
     }
 
