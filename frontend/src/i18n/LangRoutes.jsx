@@ -15,8 +15,9 @@ const ALTERNATE_OK = /^\/($|products$|category\/[^/]+$|about$|faq$|contact$|priv
 // Sign-in, account, cart and dashboard pages: nothing for a search engine to show, and several of them
 // render the homepage's title, so Google reports them as soft 404s or duplicates of the homepage.
 // They are marked noindex here, in one place, for every language. /seller/register is the public
-// "Sell on Cauvery Store" page and stays indexable.
-const NOINDEX = /^\/(login|register|forgot-password|reset-password|logout|unauthorized|otp-verify|complete-profile|executive\/login|seller\/login|seller\/invite|profile|address|wishlist|cart|checkout|orders|order-success|notifications|loyalty|support-tickets|payment-methods|compare|search|admin|super-admin|seller(?!\/register\/?$))(\/|$)/;
+// "Sell on Cauvery Store" page and stays indexable. /login and /forgot-password are indexable by the
+// owner's choice (2026-11-30).
+const NOINDEX = /^\/(register|reset-password|logout|unauthorized|otp-verify|complete-profile|executive\/login|seller\/login|seller\/invite|profile|address|wishlist|cart|checkout|orders|order-success|notifications|loyalty|support-tickets|payment-methods|compare|search|admin|super-admin|seller(?!\/register\/?$))(\/|$)/;
 
 /**
  * Wrap your existing <Routes> with this. It works out the language from the URL, tells i18next,

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import '../../styles/auth.css';
+import { Helmet } from "react-helmet-async";
+import { canonicalFor } from "../../i18n/canonical";
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n";
 import useAltText from "../../hooks/useAltText";
@@ -134,6 +136,11 @@ const ForgotPassword = () => {
 
   return (
     <div className="auth-page">
+      <Helmet>
+        <title>{`${t("forgotPassword.forgotPassword")} | Cauvery Store`}</title>
+        <meta name="description" content={t("forgotPassword.enterYourEmailAndWe")} />
+        <link rel="canonical" href={canonicalFor("/forgot-password")} />
+      </Helmet>
       <div className="auth-container">
         <div className="auth-card">
           <div className="auth-header">
