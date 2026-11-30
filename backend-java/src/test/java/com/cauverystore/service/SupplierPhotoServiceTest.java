@@ -48,7 +48,7 @@ class SupplierPhotoServiceTest {
     @Test
     @EnabledIfSystemProperty(named = "live", matches = "true")
     void downloadsARealSupplierPhoto() throws Exception {
-        SupplierPhotoService s = new SupplierPhotoService(null, null, "http://localhost:9092");
+        SupplierPhotoService s = new SupplierPhotoService(null, null, null);
         SupplierPhotoService.Photo p = s.download(
                 "https://cdn.shopify.com/s/files/1/0782/3284/6646/files/02_egg-box.jpg?v=1759468507");
         assertEquals("image/jpeg", p.type());

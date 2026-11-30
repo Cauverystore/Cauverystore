@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import api from "../../api/axios";
 import Pagination from "../../components/Pagination";
-import { showMessage } from "../../components/ConfirmDialog";
+import { confirmAction, showMessage } from "../../components/ConfirmDialog";
 
 const STATUS_FLOW = ["PLACED", "CONFIRMED", "PACKED", "SHIPPED", "DELIVERED"];
 const CANCELLED = "CANCELLED";
@@ -38,6 +38,10 @@ const AdminOrders = () => {
   useEffect(() => { fetch(); }, [fetch]);
 
   const updateStatus = async (orderId, status) => {
+    const question = status === CANCELLED
+      ? `Cancel order #${orderId}? If it was paid online, the refund is sent to the customer straight away.`
+      : `Mark order #${orderId} as ${status}? The customer is notified.`;
+    if (!await confirmAction(question, { confirmLabel: status === CANCELLED ? "Cancel order" : "Yes", danger: status === CANCELLED })) return;
     try {
       await api.put(`/api/admin/orders/${orderId}/status`, { status });
       fetch();
@@ -69,6 +73,8 @@ const AdminOrders = () => {
 
   // Books the parcel with Shiprocket: courier + AWB assigned, pickup requested, label made.
   const shipWithShiprocket = async (orderId) => {
+    if (!await confirmAction(`Book a courier for order #${orderId} with Shiprocket? This arranges a real pickup and is charged to your Shiprocket balance.`,
+      { confirmLabel: "Book courier" })) return;
     setBooking(orderId);
     try {
       await api.post(`/api/admin/orders/${orderId}/shiprocket`);

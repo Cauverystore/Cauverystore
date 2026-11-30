@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Package, Users, Key, ClipboardList, CreditCard, Tags, BarChart3, HelpCircle, PlusCircle, ShieldCheck, PackageX, Store } from "lucide-react";
 import api from "../../api/axios";
 import "../../styles/adminDashboard.css";
-import { showMessage } from "../../components/ConfirmDialog";
+import { confirmAction, showMessage } from "../../components/ConfirmDialog";
 
 const quickActions = [
   { to: "/admin/products", label: "Product Management", icon: Package, desc: "Add, edit, manage products", color: "#2563eb" },
@@ -47,6 +47,7 @@ const AdminDashboard = () => {
   }, []);
 
   const handleRole = async (id, role) => {
+    if (!await confirmAction(`Change this person's role to ${role}? They get that role's access at once.`)) return;
     try {
       await api.put(`/api/admin/users/${id}/role?role=${role}`);
       const r = await api.get("/api/admin/users");

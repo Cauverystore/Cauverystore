@@ -65,7 +65,7 @@ class CheckoutBillServiceTest {
         p.setName(name);
         p.setPrice(price);
         GstConfiguration cfg = new GstConfiguration();
-        cfg.setGstin(stateCode + "ABCDE1234F1Z5");
+        cfg.setGstin(withCheckDigit(stateCode + "ABCDE1234F1Z"));
         when(gstConfigRepo.findBySellerId(sellerId)).thenReturn(Optional.of(cfg));
         return p;
     }
@@ -227,7 +227,7 @@ class CheckoutBillServiceTest {
         p.setPrice(499.0);
         when(gstConfigRepo.findBySellerId(400L)).thenReturn(Optional.empty());
         SellerRegistration reg = new SellerRegistration();
-        reg.setGstin("33ABCDE1234F1Z5");
+        reg.setGstin("33ABCDE1234F1Z7");
         when(sellerRegRepo.findByUserId(400L)).thenReturn(Optional.of(reg));
         addToCart(p, 1);
         when(rateResolver.resolve(any(), eq(false), any(), anyDouble()))
@@ -306,7 +306,7 @@ class CheckoutBillServiceTest {
         // Products added from the admin panel belong to the store itself. Once the store's
         // GSTIN is saved in Admin > GST Compliance, they must be sellable like anyone else's.
         GstConfiguration store = new GstConfiguration();
-        store.setGstin("33ABCDE1234F1Z5");
+        store.setGstin("33ABCDE1234F1Z7");
         when(gstConfigRepo.findByIsActiveTrue()).thenReturn(List.of(store));
         Product tee = listedByStore(1L, 1L, "Cotton T-Shirt", 399.0);
         addToCart(tee, 1);
@@ -328,5 +328,22 @@ class CheckoutBillServiceTest {
         Map<String, Object> bill = service.billFor(user, new Address());
 
         assertEquals(Boolean.FALSE, bill.get("canProceed"));
+    }
+
+    private static String withCheckDigit(String first14) {
+        for (char c : "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".toCharArray()) {
+            if (com.cauverystore.util.GstComplianceUtil.isGstinChecksumValid(first14 + c)) return first14 + c;
+        }
+        throw new IllegalArgumentException(first14);
+    }
+
+    @Test
+    void shouldBlockCheckoutWhenTheStoresGstinIsMadeUp() {
+        GstConfiguration store = new GstConfiguration();
+        store.setGstin("33ABCDE1234F1Z5"); // right shape, wrong check digit
+        when(gstConfigRepo.findByIsActiveTrue()).thenReturn(List.of(store));
+        addToCart(listedByStore(1L, 1L, "Cotton T-Shirt", 399.0), 1);
+
+        assertEquals(Boolean.FALSE, service.billFor(user, new Address()).get("canProceed"));
     }
 }

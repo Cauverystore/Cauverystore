@@ -68,6 +68,7 @@ const AdminUsers = () => {
   useEffect(() => { fetchUsers(page); }, [page, filterRole, search]);
 
   const handleRoleChange = async (id, role) => {
+    if (!await confirmAction(`Change this person's role to ${role}? They get that role's access at once.`)) return;
     try {
       await api.put(`/api/admin/users/${id}/role?role=${role}`);
       fetchUsers(page);
