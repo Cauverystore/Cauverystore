@@ -23,7 +23,17 @@ const CONSTITUTIONS = ["Sole Proprietorship", "Partnership", "Limited Liability 
 // Business types and categories come from the API rather than being listed here, so the
 // dropdown cannot drift from what the backend will accept and leave a seller picking a value
 // that is rejected on save. These are only the fallback if that call fails.
-const FALLBACK_BUSINESS_TYPES = ["Retail", "Wholesale", "Distributor", "Service", "Manufacturing", "Others"];
+// Shown to visitors who are not logged in (and to search engines), one line per step above.
+const SIGNED_OUT_STEPS = [
+  { title: "Business details", text: "Your business name, contact person, email and phone, legal type and product category." },
+  { title: "Tax and ID", text: "Your GSTIN and PAN. You can verify the GSTIN online on the same step." },
+  { title: "Bank account", text: "The account your payouts go to. You can verify it on the same step." },
+  { title: "Documents", text: "Upload the documents listed below, plus any licence your products need." },
+  { title: "Compliance", text: "Complete the compliance checklist and accept the seller agreements." },
+  { title: "Review", text: "Check your details and submit the application." },
+];
+
+const FALLBACK_BUSINESS_TYPES =["Retail", "Wholesale", "Distributor", "Service", "Manufacturing", "Others"];
 
 const DOCUMENT_TYPES = [
   { type: "GST_CERTIFICATE", name: "GST Certificate", required: true, info: "Issued by GST Department. Required for all registered businesses." },
@@ -310,6 +320,10 @@ const SellerRegistration = () => {
         <meta name="description" content="Register your shop on Cauvery Store and sell direct to customers across India. Create an account, add your business details and list your products." />
         <link rel="canonical" href="https://cauverystore.in/seller/register" />
       </Helmet>
+        <div className="seller-reg-header">
+          <h1>Sell on Cauvery Store</h1>
+          <p>Register your business to list products and sell to customers across India. Registration takes {STEPS.length} steps and you can stop and continue later.</p>
+        </div>
         <div className="reg-success">
           <div className="reg-success-icon"><ShieldCheck size={28} color="#2563eb" /></div>
           <h2>Log in to start selling</h2>
@@ -319,6 +333,22 @@ const SellerRegistration = () => {
             <button className="reg-btn reg-btn-outline" onClick={() => navigate("/register")}>Create Account</button>
           </div>
         </div>
+        <section className="seller-reg-guide" aria-labelledby="seller-reg-guide-title">
+          <h2 id="seller-reg-guide-title">How registration works</h2>
+          <ol>
+            {SIGNED_OUT_STEPS.map((s) => (
+              <li key={s.title}><strong>{s.title}.</strong> {s.text}</li>
+            ))}
+          </ol>
+          <h2>Documents to keep ready</h2>
+          <ul>
+            {DOCUMENT_TYPES.filter((d) => d.required).map((d) => (
+              <li key={d.type}><strong>{d.name}.</strong> {d.info}</li>
+            ))}
+          </ul>
+          <p>Some products also need a licence, such as an FSSAI licence for food, BIS/ISI certification for electronics and appliances, or a drug licence for pharmaceuticals and cosmetics. You are asked for these only if your products need them.</p>
+          <p>Our team reviews every application and you get an email when it is approved.</p>
+        </section>
       </div>
     );
   }

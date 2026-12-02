@@ -24,6 +24,9 @@ const BLOCKED = [
   "clarity.ms",
   "fullstory.com/rec",
   "log.optimizely.com/event",
+  // Google sign-in button: crawlers never sign in, and its frame keeps loading, so the
+  // login and register pages waited the full timeout and were never saved.
+  "accounts.google.com/gsi",
   // embeds and fonts
   "youtube.com/embed",
   "fonts.googleapis.com",
