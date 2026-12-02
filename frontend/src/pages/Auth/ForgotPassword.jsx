@@ -138,7 +138,7 @@ const ForgotPassword = () => {
     <div className="auth-page">
       <Helmet>
         <title>{`${t("forgotPassword.forgotPassword")} | Cauvery Store`}</title>
-        <meta name="description" content={t("forgotPassword.enterYourEmailAndWe")} />
+        <meta name="description" content={t("forgotPassword.metaDescription")} />
         <link rel="canonical" href={canonicalFor("/forgot-password")} />
       </Helmet>
       <div className="auth-container">
