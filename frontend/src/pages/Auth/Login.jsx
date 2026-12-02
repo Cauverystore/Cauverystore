@@ -401,7 +401,7 @@ const Login = () => {
     <div className="auth-page">
       <Helmet>
         <title>{`${t("nav.signIn")} | Cauvery Store`}</title>
-        <meta name="description" content={t("login.signInToYourAccount")} />
+        <meta name="description" content={t("login.metaDescription")} />
         <link rel="canonical" href={canonicalFor("/login")} />
       </Helmet>
       <div className="auth-container">

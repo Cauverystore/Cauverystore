@@ -10,7 +10,8 @@ import { withLang } from "../i18n/langUtils";
 
 // Pages that already answer the most common questions, shown under the form.
 const QUICK_HELP = [
-  { to: "/orders", title: "contactUs.orderStatusTitle", text: "contactUs.orderStatusText" },
+  // noLang: order pages need sign-in and robots.txt blocks only /orders, so no language prefix.
+  { to: "/orders", noLang: true, title: "contactUs.orderStatusTitle", text: "contactUs.orderStatusText" },
   { to: "/refund-policy", title: "contactUs.returnsTitle", text: "contactUs.returnsText" },
   { to: "/shipping-policy", title: "contactUs.deliveryTitle", text: "contactUs.deliveryText" },
   { to: "/faq", title: "contactUs.faqTitle", text: "contactUs.faqText" },
@@ -142,7 +143,7 @@ const ContactUs = () => {
         <p className="contact-quick-intro">{t("contactUs.quickHelpIntro")}</p>
         <div className="contact-quick-grid">
           {QUICK_HELP.map((item) => (
-            <Link key={item.to} to={withLang(item.to, i18n.language)} className="contact-quick-card">
+            <Link key={item.to} to={item.noLang ? item.to : withLang(item.to, i18n.language)} className="contact-quick-card">
               <h3>{t(item.title)}</h3>
               <p>{t(item.text)}</p>
             </Link>
