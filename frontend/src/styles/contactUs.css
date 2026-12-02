@@ -205,3 +205,44 @@
   .contact-layout { grid-template-columns: 1fr; }
   .contact-btn { justify-self: stretch; }
 }
+
+/* ─── Quick help (answers that already exist elsewhere on the site) ─── */
+.contact-quick-help {
+  margin-top: clamp(2.5rem, 6vw, 4rem);
+  padding-top: 2rem;
+  border-top: 1px solid var(--contact-rule);
+}
+.contact-quick-help h2 {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 400;
+  color: var(--contact-ink);
+}
+.contact-quick-intro { margin: 0 0 1.5rem; max-width: 60ch; line-height: 1.65; }
+.contact-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+.contact-quick-card {
+  display: block;
+  padding: 1.25rem 1.5rem;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--contact-rule);
+  color: var(--contact-text);
+  text-decoration: none;
+  transition: box-shadow 0.2s ease;
+}
+.contact-quick-card:hover,
+.contact-quick-card:focus-visible { box-shadow: inset 0 0 0 2px var(--contact-teal); outline: none; }
+.contact-quick-card h3,
+.contact-quick-tip h3 { margin: 0 0 0.4rem; font-size: 1rem; font-weight: 600; color: var(--contact-ink); }
+.contact-quick-card p,
+.contact-quick-tip p { margin: 0; font-size: 0.9375rem; line-height: 1.6; }
+.contact-quick-tip {
+  margin-top: 1rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: 16px;
+  background: #DDF3EE;
+}

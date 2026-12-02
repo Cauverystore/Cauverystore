@@ -1,13 +1,23 @@
 import React, { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { canonicalFor } from "../i18n/canonical";
+import { Link } from "react-router-dom";
 import { Mail, Phone, MapPin, Send, Loader } from "lucide-react";
 import homeService from "../services/homeService";
 import "../styles/contactUs.css";
 import { useTranslation } from "react-i18next";
+import { withLang } from "../i18n/langUtils";
+
+// Pages that already answer the most common questions, shown under the form.
+const QUICK_HELP = [
+  { to: "/orders", title: "contactUs.orderStatusTitle", text: "contactUs.orderStatusText" },
+  { to: "/refund-policy", title: "contactUs.returnsTitle", text: "contactUs.returnsText" },
+  { to: "/shipping-policy", title: "contactUs.deliveryTitle", text: "contactUs.deliveryText" },
+  { to: "/faq", title: "contactUs.faqTitle", text: "contactUs.faqText" },
+];
 
 const ContactUs = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [form, setForm] = useState({ name: "", email: "", subject: "", message: "" });
   const [submitting, setSubmitting] = useState(false);
@@ -126,6 +136,23 @@ const ContactUs = () => {
           </div>
         </aside>
       </div>
+
+      <section className="contact-quick-help" aria-labelledby="contact-quick-help-title">
+        <h2 id="contact-quick-help-title">{t("contactUs.quickHelpTitle")}</h2>
+        <p className="contact-quick-intro">{t("contactUs.quickHelpIntro")}</p>
+        <div className="contact-quick-grid">
+          {QUICK_HELP.map((item) => (
+            <Link key={item.to} to={withLang(item.to, i18n.language)} className="contact-quick-card">
+              <h3>{t(item.title)}</h3>
+              <p>{t(item.text)}</p>
+            </Link>
+          ))}
+        </div>
+        <div className="contact-quick-tip">
+          <h3>{t("contactUs.fasterTitle")}</h3>
+          <p>{t("contactUs.fasterText")}</p>
+        </div>
+      </section>
     </div>
   );
 };
