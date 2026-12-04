@@ -53,7 +53,7 @@ public class SupportReplyService {
             "^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounces?|notifications?|alerts?)[@+.-].*", Pattern.CASE_INSENSITIVE);
     private static final Set<String> STOP_WORDS = Set.of("a", "an", "and", "are", "can", "do", "does", "for", "from", "have", "how",
             "i", "in", "is", "it", "me", "my", "of", "on", "or", "please", "the", "there", "to", "we", "what", "when", "where",
-            "which", "will", "with", "you", "your", "hello", "hi", "thanks", "thank");
+            "which", "will", "with", "you", "your", "hello", "hi", "thanks", "thank", "take", "many", "much", "be", "this");
     private static final Map<String, String> STATUS_TEXT = Map.of(
             "PLACED", "We have received it and are preparing it.",
             "COURIER_ASSIGNED", "A courier has been assigned and it will be picked up soon.",
@@ -281,13 +281,43 @@ public class SupportReplyService {
         return top >= 0.8 && top > second ? best : null;
     }
 
-    private static Set<String> tokens(String s) {
+    static Set<String> tokens(String s) {
+        String text = " " + s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ") + " ";
+        for (String[] p : PHRASES) text = text.replace(" " + p[0] + " ", " " + p[1] + " ");
         Set<String> out = new HashSet<>();
-        for (String w : s.toLowerCase(Locale.ROOT).split("[^a-z0-9]+")) {
+        for (String w : text.trim().split(" ")) {
             if (w.isEmpty() || STOP_WORDS.contains(w)) continue;
-            out.add(w.length() > 3 && w.endsWith("s") ? w.substring(0, w.length() - 1) : w);
+            String stem = w.length() > 3 && w.endsWith("s") ? w.substring(0, w.length() - 1) : w;
+            out.add(SAME_AS.getOrDefault(w, SAME_AS.getOrDefault(stem, stem)));
         }
         return out;
+    }
+
+    /** Phrases customers use, turned into one word before matching. */
+    private static final String[][] PHRASES = {
+            {"cash on delivery", "cod"}, {"pay on delivery", "cod"}, {"payment on delivery", "cod"},
+            {"money back", "refund"}, {"send it back", "return"}, {"send back", "return"},
+            {"outside india", "abroad"}, {"out of india", "abroad"}, {"sign in", "login"}, {"log in", "login"},
+    };
+
+    /** Words that mean the same as an FAQ word, so "delivery charges" finds "shipping charges". */
+    private static final Map<String, String> SAME_AS = synonyms(
+            "ship", "ship shipping shipped deliver delivery deliveries delivered courier postage",
+            "charge", "charge fee cost price rate",
+            "refund", "refund refunded reimburse",
+            "cancel", "cancel canceled cancelled cancelling canceling cancellation",
+            "return", "return returned returning",
+            "abroad", "abroad international internationally overseas foreign",
+            "order", "order ordered ordering purchase purchased buy bought",
+            "pay", "pay payment paying",
+            "offer", "offer accept available allow support provide",
+            "long", "long day time",
+            "login", "login signin");
+
+    private static Map<String, String> synonyms(String... groups) {
+        Map<String, String> m = new HashMap<>();
+        for (int i = 0; i < groups.length; i += 2) for (String w : groups[i + 1].split(" ")) m.put(w, groups[i]);
+        return Map.copyOf(m);
     }
 
     static int words(String s) {
