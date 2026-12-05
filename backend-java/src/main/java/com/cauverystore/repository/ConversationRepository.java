@@ -12,6 +12,12 @@ import java.util.Optional;
 
 public interface ConversationRepository extends JpaRepository<Conversation, Long> {
     Optional<Conversation> findByChannelAndExternalId(String channel, String externalId);
+    Optional<Conversation> findFirstByChannelAndWaUserId(String channel, String waUserId);
+
+    @Modifying
+    @Query("update Conversation c set c.waUserId = :userId where c.channel = :channel and c.externalId = :sender "
+            + "and (c.waUserId is null or c.waUserId <> :userId)")
+    int rememberWaUserId(@Param("channel") String channel, @Param("sender") String sender, @Param("userId") String userId);
     List<Conversation> findByUserId(Long userId);
     long countByStatus(String status);
     long countByUnreadCountGreaterThan(int n);

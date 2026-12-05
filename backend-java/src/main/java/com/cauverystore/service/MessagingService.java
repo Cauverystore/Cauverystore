@@ -123,21 +123,69 @@ public class MessagingService {
     private void whatsApp(JsonNode value) {
         if (!gateway.isOurWhatsApp(value.path("metadata").path("phone_number_id").asText(""))) return;
         for (JsonNode m : value.path("messages")) {
-            String from = m.path("from").asText("");
+            String type = m.path("type").asText("");
+            if ("system".equals(type)) {
+                userChanged(m.path("system"));
+                continue;
+            }
+            if ("reaction".equals(type)) continue;
+            // A customer with a WhatsApp username may hide their number: then only their user id (BSUID) is sent.
+            String phone = m.path("from").asText("");
+            String userId = m.path("from_user_id").asText("");
             String name = "";
             for (JsonNode c : value.path("contacts")) {
-                if (from.equals(c.path("wa_id").asText(""))) name = c.path("profile").path("name").asText("");
+                boolean same = (!phone.isEmpty() && phone.equals(c.path("wa_id").asText("")))
+                        || (!userId.isEmpty() && userId.equals(c.path("user_id").asText("")));
+                if (!same) continue;
+                if (userId.isEmpty()) userId = c.path("user_id").asText("");
+                name = c.path("profile").path("name").asText("");
+                String username = c.path("profile").path("username").asText("");
+                if (name.isBlank() && !username.isBlank()) name = "@" + username;
             }
-            String type = m.path("type").asText("");
-            if ("reaction".equals(type) || "system".equals(type)) continue;
+            String from = whatsAppSender(phone, userId);
+            if (from.isEmpty()) continue;
             String text = "text".equals(type) ? m.path("text").path("body").asText("") : m.path(type).path("caption").asText("");
             receive(ChannelGateway.WHATSAPP, from, name, m.path("id").asText(""), text, !"text".equals(type), whatsAppMedia(m, type));
+            if (!userId.isEmpty() && userId.length() <= 140) {
+                String uid = userId;
+                tx.executeWithoutResult(t -> conversations.rememberWaUserId(ChannelGateway.WHATSAPP, from, uid));
+            }
         }
         for (JsonNode s : value.path("statuses")) {
             if (!"failed".equals(s.path("status").asText(""))) continue;
             String why = "WhatsApp could not deliver it: " + s.path("errors").path(0).path("title").asText("unknown reason");
             tx.executeWithoutResult(t -> messages.markFailed(ChannelGateway.WHATSAPP, s.path("id").asText(""), clip(why, 250)));
         }
+    }
+
+    /**
+     * Which chat a WhatsApp message belongs to: the phone number when WhatsApp shares it, otherwise the chat
+     * already linked to the customer's user id, otherwise the user id itself.
+     */
+    String whatsAppSender(String phone, String userId) {
+        if (!phone.isBlank()) return phone;
+        if (userId.isBlank()) return "";
+        return conversations.findFirstByChannelAndWaUserId(ChannelGateway.WHATSAPP, userId)
+                .map(Conversation::getExternalId).orElse(userId);
+    }
+
+    /** WhatsApp says a customer's user id (and maybe number) changed: keep their chat and send replies to the new one. */
+    void userChanged(JsonNode s) {
+        String kind = s.path("type").asText("");
+        if (!"user_changed_user_id".equals(kind) && !"user_changed_number".equals(kind)) return;
+        String before = s.path("previous_user_id").asText("");
+        String now = s.path("user_id").asText("");
+        String phone = s.path("wa_id").asText("");
+        if (before.isBlank() || now.isBlank() || now.length() > 140) return;
+        tx.executeWithoutResult(t -> conversations.findFirstByChannelAndWaUserId(ChannelGateway.WHATSAPP, before).ifPresent(c -> {
+            c.setWaUserId(now);
+            String target = !phone.isBlank() ? phone : before.equals(c.getExternalId()) ? now : null;
+            if (target != null && target.length() <= 100 && !target.equals(c.getExternalId())
+                    && conversations.findByChannelAndExternalId(ChannelGateway.WHATSAPP, target).isEmpty()) {
+                c.setExternalId(target);
+            }
+            conversations.save(c);
+        }));
     }
 
     /** A photo, file, voice note or video the store can fetch later from WhatsApp, shown in the desk. */
