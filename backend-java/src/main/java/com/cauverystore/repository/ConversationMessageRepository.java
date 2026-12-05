@@ -13,6 +13,7 @@ public interface ConversationMessageRepository extends JpaRepository<Conversatio
     List<ConversationMessage> findByConversationIdOrderByIdDesc(Long conversationId, Pageable pageable);
     List<ConversationMessage> findByAuthorAndStatusOrderByIdAsc(String author, String status, Pageable pageable);
     long countByConversationIdAndAuthorAndCreatedAtAfter(Long conversationId, String author, LocalDateTime after);
+    long countByConversationIdAndAuthorAndStatusAndCreatedAtAfter(Long conversationId, String author, String status, LocalDateTime after);
     ConversationMessage findFirstByChannelAndStatusOrderByIdDesc(String channel, String status);
 
     @Modifying

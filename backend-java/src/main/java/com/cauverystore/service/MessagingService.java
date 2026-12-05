@@ -404,11 +404,11 @@ public class MessagingService {
     static final String FOLLOW_UP_BODY = "[Follow-up sent - it asks the customer to reply so the chat can continue]";
     static final int FOLLOW_UP_DAYS = 7;
 
-    /** Past the 24-hour window but within a week of the customer's last message, and no follow-up since then. */
+    /** Past the 24-hour window but within a week of the customer's last message, and no follow-up delivered since then (a failed one can be retried). */
     public boolean canFollowUp(Conversation c) {
         return ChannelGateway.WHATSAPP.equals(c.getChannel()) && gateway.followUpReady() && windowClosed(c)
                 && c.getLastInboundAt() != null && c.getLastInboundAt().isAfter(LocalDateTime.now().minusDays(FOLLOW_UP_DAYS))
-                && messages.countByConversationIdAndAuthorAndCreatedAtAfter(c.getId(), ConversationMessage.FOLLOW_UP, c.getLastInboundAt()) == 0;
+                && messages.countByConversationIdAndAuthorAndStatusAndCreatedAtAfter(c.getId(), ConversationMessage.FOLLOW_UP, "SENT", c.getLastInboundAt()) == 0;
     }
 
     /** Sends the approved follow-up. When the customer answers it, normal replies are allowed again. */
