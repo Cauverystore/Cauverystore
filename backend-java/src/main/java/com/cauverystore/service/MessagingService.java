@@ -96,7 +96,7 @@ public class MessagingService {
         if (chat.isBlank() || id.isBlank()) return;
         String name = (from.path("first_name").asText("") + " " + from.path("last_name").asText("")).trim();
         String text = m.path("text").asText(m.path("caption").asText(""));
-        receive(ChannelGateway.TELEGRAM, chat, name, chat + ":" + id, text, !m.hasNonNull("text"));
+        receive(ChannelGateway.TELEGRAM, chat, name, chat + ":" + id, text, !m.hasNonNull("text"), null);
     }
 
     /** A verified Meta delivery: WhatsApp, Instagram or Facebook. One delivery can hold many messages. */
@@ -114,7 +114,7 @@ public class MessagingService {
                     // Echoes are the store's own messages; deleted ones have nothing to read.
                     if (!m.isObject() || m.path("is_echo").asBoolean(false) || m.path("is_deleted").asBoolean(false)) continue;
                     receive(channel, e.path("sender").path("id").asText(""), "", m.path("mid").asText(""),
-                            m.path("text").asText(""), m.path("attachments").size() > 0 || !m.hasNonNull("text"));
+                            m.path("text").asText(""), m.path("attachments").size() > 0 || !m.hasNonNull("text"), null);
                 }
             }
         }
@@ -131,7 +131,7 @@ public class MessagingService {
             String type = m.path("type").asText("");
             if ("reaction".equals(type) || "system".equals(type)) continue;
             String text = "text".equals(type) ? m.path("text").path("body").asText("") : m.path(type).path("caption").asText("");
-            receive(ChannelGateway.WHATSAPP, from, name, m.path("id").asText(""), text, !"text".equals(type));
+            receive(ChannelGateway.WHATSAPP, from, name, m.path("id").asText(""), text, !"text".equals(type), whatsAppMedia(m, type));
         }
         for (JsonNode s : value.path("statuses")) {
             if (!"failed".equals(s.path("status").asText(""))) continue;
@@ -140,22 +140,48 @@ public class MessagingService {
         }
     }
 
-    private void receive(String channel, String sender, String name, String messageId, String text, boolean media) {
+    /** A photo, file, voice note or video the store can fetch later from WhatsApp, shown in the desk. */
+    public record Media(String id, String type, String name) {}
+
+    private static final Map<String, String> MEDIA_LABEL = Map.of(
+            "image", "Photo", "document", "File", "audio", "Voice note or audio", "video", "Video", "sticker", "Sticker");
+    private static final Pattern MEDIA_ID = Pattern.compile("[0-9]{1,40}");
+
+    static Media whatsAppMedia(JsonNode m, String type) {
+        if (!MEDIA_LABEL.containsKey(type)) return null;
+        String id = m.path(type).path("id").asText("");
+        if (!MEDIA_ID.matcher(id).matches()) return null;
+        String file = clean(m.path(type).path("filename").asText(""));
+        return new Media(id, type, file.isBlank() ? null : clip(file, 200));
+    }
+
+    static String mediaLabel(String channel, Media media) {
+        if (media != null) {
+            String what = MEDIA_LABEL.get(media.type());
+            return "[" + what + (media.name() != null ? ": " + media.name() : "") + " - see below]";
+        }
+        if (ChannelGateway.WHATSAPP.equals(channel)) {
+            return "[Location, contact or another item the desk can't show - please ask the customer to type it]";
+        }
+        return "[Photo, file or other attachment - open it in " + label(channel) + "]";
+    }
+
+    private void receive(String channel, String sender, String name, String messageId, String text, boolean hasMedia, Media media) {
         if (sender.isBlank() || messageId.isBlank() || sender.length() > 100 || messageId.length() > 250) return;
         String body = clean(text);
-        if (media) {
-            body = ("[Photo, file or other attachment - open it in " + label(channel) + "] " + body).trim();
-            save(channel, sender, name, null, messageId, body, "NEEDS_PERSON", "It has an attachment.", draft(body));
+        if (hasMedia) {
+            body = (mediaLabel(channel, media) + " " + body).trim();
+            save(channel, sender, name, null, messageId, body, "NEEDS_PERSON", "It has an attachment.", draft(body), media);
         } else {
-            save(channel, sender, name, null, messageId, body, "NEW", null, null);
+            save(channel, sender, name, null, messageId, body, "NEW", null, null, null);
         }
     }
 
     private void save(String channel, String sender, String name, Long userId, String messageId, String body,
-                      String status, String reason, String draft) {
+                      String status, String reason, String draft, Media media) {
         for (int attempt = 0; ; attempt++) {
             try {
-                Conversation c = tx.execute(t -> saveOnce(channel, sender, name, userId, messageId, body, status, reason, draft));
+                Conversation c = tx.execute(t -> saveOnce(channel, sender, name, userId, messageId, body, status, reason, draft, media));
                 if (c != null && "NEEDS_PERSON".equals(status)) notifyOwner(c);
                 return;
             } catch (DataIntegrityViolationException e) {
@@ -166,7 +192,7 @@ public class MessagingService {
     }
 
     private Conversation saveOnce(String channel, String sender, String name, Long userId, String messageId, String body,
-                                  String status, String reason, String draft) {
+                                  String status, String reason, String draft, Media media) {
         if (messages.existsByChannelAndExternalId(channel, messageId)) return null;
         Conversation c = conversations.findByChannelAndExternalId(channel, sender).orElse(null);
         if (c == null) {
@@ -186,6 +212,11 @@ public class MessagingService {
         m.setStatus(status);
         m.setReason(reason);
         m.setSuggestion(draft);
+        if (media != null) {
+            m.setMediaId(media.id());
+            m.setMediaType(media.type());
+            m.setMediaName(media.name());
+        }
         messages.saveAndFlush(m);
         conversations.recordInbound(c.getId(), preview(body), LocalDateTime.now());
         if ("NEEDS_PERSON".equals(status)) conversations.setStatus(c.getId(), Conversation.NEEDS_PERSON);
@@ -215,7 +246,7 @@ public class MessagingService {
     private void web(String sender, String name, Long userId, String text, String clientId) {
         // They asked for a person, so the rules never answer here.
         save(ChannelGateway.WEB, sender, name, userId, sender.substring(0, 32) + ":" + clientId, clean(text),
-                "NEEDS_PERSON", "The visitor asked for a person in the website chat.", draft(text));
+                "NEEDS_PERSON", "The visitor asked for a person in the website chat.", draft(text), null);
     }
 
     /** Null when the token is unknown or the thread belongs to a different signed-in shopper. */
