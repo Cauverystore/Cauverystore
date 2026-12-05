@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import api from "../../api/axios";
+import useAltText from "../../hooks/useAltText";
 import AdminInbox from "../../admin/support/AdminInbox";
 import "./messages-desk.css";
 
@@ -48,6 +49,7 @@ const saveToComputer = (url, name) => {
 
 /** A customer's photo, video, voice note or file. Fetched only when asked for, through the staff-only server. */
 const Attachment = ({ messageId, type, name }) => {
+  const altText = useAltText();
   const [file, setFile] = useState(null); // { url, mime }
   const [state, setState] = useState("idle"); // idle, loading, error
   const [error, setError] = useState("");
@@ -80,7 +82,7 @@ const Attachment = ({ messageId, type, name }) => {
   const busy = state === "loading";
   const downloadButton = <button className="md-btn soft" disabled={busy} onClick={download}>{busy ? "Please wait..." : `Download ${label}`}</button>;
   let shown = null;
-  if (file && SHOW_INLINE.includes(file.mime)) shown = <img src={file.url} alt="Photo sent by the customer" />;
+  if (file && SHOW_INLINE.includes(file.mime)) shown = <img src={file.url} alt={altText.customerPhoto()} />;
   else if (file && file.mime.startsWith("audio/")) shown = <audio controls src={file.url} />;
   else if (file && file.mime.startsWith("video/")) shown = <video controls src={file.url} />;
   const canShow = type === "image" || type === "video" || type === "audio" || type === "sticker";
