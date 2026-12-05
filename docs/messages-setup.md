@@ -61,3 +61,10 @@ Off by default: each reply is saved as a **Preview** and nothing is sent. After 
 - Chats are kept until you delete them. A signed-in shopper's website chats are deleted with their account.
 - The store's privacy policy should mention these channels before they are switched on.
 - OpenClaw is not used by this.
+
+## WhatsApp follow-up after 24 hours
+
+WhatsApp only allows normal replies within 24 hours of the customer's last message. After that, the desk shows a **Send follow-up** button (for up to 7 days, once per customer message). It sends a Meta-approved template that asks the customer to reply. When they reply, normal replies work again. Meta charges a small fee per template.
+
+1. In WhatsApp Manager → Message templates, create a template (category Utility, language English) with no variables, for example: "Hello, this is Cauvery Store. We have a reply to your message. Please reply here so we can continue." Wait for it to show **Active**.
+2. In Railway, on cauvery-store-backend, set `WHATSAPP_FOLLOWUP_TEMPLATE` to the template's name (for example `chat_follow_up`). If the language is not plain English (`en`), also set `WHATSAPP_FOLLOWUP_LANGUAGE` (for example `en_US`).

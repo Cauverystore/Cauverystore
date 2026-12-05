@@ -83,7 +83,10 @@ public class AdminMessagesController {
         List<ConversationMessage> list = new ArrayList<>(messages.findByConversationIdOrderByIdDesc(id, PageRequest.of(0, 200)));
         Collections.reverse(list);
         messaging.markRead(id);
-        return ResponseEntity.ok(Map.of("conversation", view(c), "messages", list.stream().map(AdminMessagesController::message).toList()));
+        Map<String, Object> conv = view(c);
+        conv.put("followUpReady", gateway.followUpReady());
+        conv.put("canFollowUp", messaging.canFollowUp(c));
+        return ResponseEntity.ok(Map.of("conversation", conv, "messages", list.stream().map(AdminMessagesController::message).toList()));
     }
 
     /** Types a browser may show inside the desk. Anything else is only offered as a download. */
@@ -114,6 +117,18 @@ public class AdminMessagesController {
     public ResponseEntity<?> reply(@PathVariable Long id, @RequestBody Map<String, String> body, Principal who) {
         try {
             return ResponseEntity.ok(message(messaging.reply(id, body.get("text"), name(who))));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(409).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /** WhatsApp only: the approved message asking the customer to reply, after the 24-hour window. */
+    @PostMapping("/{id}/follow-up")
+    public ResponseEntity<?> followUp(@PathVariable Long id, Principal who) {
+        try {
+            return ResponseEntity.ok(message(messaging.followUp(id, name(who))));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (IllegalStateException e) {

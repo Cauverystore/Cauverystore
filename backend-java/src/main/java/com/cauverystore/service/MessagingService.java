@@ -401,6 +401,32 @@ public class MessagingService {
         return sent;
     }
 
+    static final String FOLLOW_UP_BODY = "[Follow-up sent - it asks the customer to reply so the chat can continue]";
+    static final int FOLLOW_UP_DAYS = 7;
+
+    /** Past the 24-hour window but within a week of the customer's last message, and no follow-up since then. */
+    public boolean canFollowUp(Conversation c) {
+        return ChannelGateway.WHATSAPP.equals(c.getChannel()) && gateway.followUpReady() && windowClosed(c)
+                && c.getLastInboundAt() != null && c.getLastInboundAt().isAfter(LocalDateTime.now().minusDays(FOLLOW_UP_DAYS))
+                && messages.countByConversationIdAndAuthorAndCreatedAtAfter(c.getId(), ConversationMessage.FOLLOW_UP, c.getLastInboundAt()) == 0;
+    }
+
+    /** Sends the approved follow-up. When the customer answers it, normal replies are allowed again. */
+    public ConversationMessage followUp(Long conversationId, String who) {
+        Conversation c = conversations.findById(conversationId)
+                .orElseThrow(() -> new IllegalArgumentException("This conversation no longer exists."));
+        if (!ChannelGateway.WHATSAPP.equals(c.getChannel())) throw new IllegalStateException("Follow-ups are only for WhatsApp.");
+        if (!gateway.followUpReady()) throw new IllegalStateException("The WhatsApp follow-up message is not set up yet.");
+        if (!windowClosed(c)) throw new IllegalStateException("You can still reply normally, so no follow-up is needed.");
+        if (!canFollowUp(c)) throw new IllegalStateException("A follow-up was already sent, or the customer last wrote more than "
+                + FOLLOW_UP_DAYS + " days ago.");
+        ConversationMessage sent = deliver(c, ConversationMessage.FOLLOW_UP, FOLLOW_UP_BODY,
+                () -> gateway.sendWhatsAppFollowUp(c.getExternalId()));
+        audit.log(null, who, "MESSAGE_FOLLOW_UP_" + sent.getStatus(), "Conversation", c.getId(), "WhatsApp", null);
+        if (!"SENT".equals(sent.getStatus())) throw new IllegalStateException(sent.getReason());
+        return sent;
+    }
+
     public static boolean windowClosed(Conversation c) {
         return ChannelGateway.hasReplyWindow(c.getChannel())
                 && (c.getLastInboundAt() == null || c.getLastInboundAt().isBefore(LocalDateTime.now().minusHours(24)));
@@ -408,6 +434,14 @@ public class MessagingService {
 
     /** Saved before sending and never retried by itself, so a customer cannot get the same reply twice. */
     private ConversationMessage deliver(Conversation c, String author, String text) {
+        return deliver(c, author, text, () -> gateway.send(c.getChannel(), c.getExternalId(), text));
+    }
+
+    interface Sender {
+        String send() throws ChannelGateway.SendException;
+    }
+
+    private ConversationMessage deliver(Conversation c, String author, String text, Sender sender) {
         ConversationMessage m = new ConversationMessage();
         m.setConversationId(c.getId());
         m.setChannel(c.getChannel());
@@ -417,7 +451,7 @@ public class MessagingService {
         ConversationMessage saved = tx.execute(t -> messages.saveAndFlush(m));
         String status = "SENT", reason = null, externalId = null;
         try {
-            externalId = gateway.send(c.getChannel(), c.getExternalId(), text);
+            externalId = sender.send();
         } catch (ChannelGateway.SendException e) {
             status = "FAILED";
             reason = clip(e.getMessage(), 250);
