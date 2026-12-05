@@ -49,6 +49,9 @@
 .md-msg.out { align-self: flex-end; text-align: right; }
 .md-msg p { margin: 0 0 3px; padding: 0.6rem 0.85rem; border-radius: 8px; background: #fff; border: 1px solid var(--md-line); white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
 .md-msg.out p { background: #e3f1f3; border-color: #c4e0e4; }
+.md-att { margin: 4px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.md-att img, .md-att video { max-width: min(100%, 360px); max-height: 360px; border-radius: 8px; border: 1px solid var(--md-line); }
+.md-att a { font-size: 0.85rem; }
 .md-msg.failed p { background: #fdeceb; border-color: #efc1bd; }
 .md-reply { background: #fff; border-top: 1px solid var(--md-line); padding: 0.8rem 1.25rem; }
 .md-reply textarea { width: 100%; box-sizing: border-box; padding: 0.6rem; border: 1px solid #b9c5c9; border-radius: 6px; font: inherit; resize: vertical; margin-bottom: 0.5rem; }

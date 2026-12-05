@@ -35,6 +35,15 @@ public class ConversationMessage extends BaseEntity {
     /** The reply the store would send (PREVIEW) or a draft for a person (NEEDS_PERSON). */
     @Column(columnDefinition = "TEXT")
     private String suggestion;
+    /** WhatsApp's id for a photo, file, voice note or video, so the desk can fetch it. Never shown to customers. */
+    @Column(name = "media_id", length = 64)
+    private String mediaId;
+    /** image, document, audio, video or sticker. */
+    @Column(name = "media_type", length = 20)
+    private String mediaType;
+    /** The file name the customer's phone gave, for documents. */
+    @Column(name = "media_name", length = 200)
+    private String mediaName;
 
     public Long getConversationId() { return conversationId; }
     public void setConversationId(Long v) { conversationId = v; }
@@ -52,4 +61,10 @@ public class ConversationMessage extends BaseEntity {
     public void setReason(String v) { reason = v; }
     public String getSuggestion() { return suggestion; }
     public void setSuggestion(String v) { suggestion = v; }
+    public String getMediaId() { return mediaId; }
+    public void setMediaId(String v) { mediaId = v; }
+    public String getMediaType() { return mediaType; }
+    public void setMediaType(String v) { mediaType = v; }
+    public String getMediaName() { return mediaName; }
+    public void setMediaName(String v) { mediaName = v; }
 }

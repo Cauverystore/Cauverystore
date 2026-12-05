@@ -10,6 +10,9 @@ import com.cauverystore.service.ChannelGateway;
 import com.cauverystore.service.MessagingService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -83,6 +86,30 @@ public class AdminMessagesController {
         return ResponseEntity.ok(Map.of("conversation", view(c), "messages", list.stream().map(AdminMessagesController::message).toList()));
     }
 
+    /** Types a browser may show inside the desk. Anything else is only offered as a download. */
+    static final Set<String> SHOWABLE = Set.of("image/jpeg", "image/png", "image/webp", "image/gif",
+            "audio/ogg", "audio/mpeg", "audio/mp4", "audio/aac", "audio/amr", "video/mp4", "video/3gpp", "application/pdf");
+
+    /** A customer's photo or file, fetched from WhatsApp when the desk asks for it. Nothing is stored on the server. */
+    @GetMapping("/attachment/{messageId}")
+    public ResponseEntity<?> attachment(@PathVariable Long messageId) {
+        ConversationMessage m = messages.findById(messageId).orElse(null);
+        if (m == null || m.getMediaId() == null || !ChannelGateway.WHATSAPP.equals(m.getChannel())) return ResponseEntity.notFound().build();
+        try {
+            ChannelGateway.Download d = gateway.whatsAppMedia(m.getMediaId());
+            String mime = d.mimeType() == null ? "" : d.mimeType().split(";")[0].trim().toLowerCase(Locale.ROOT);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(SHOWABLE.contains(mime) ? mime : "application/octet-stream"))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment")
+                    .header("X-Content-Type-Options", "nosniff")
+                    .header("Content-Security-Policy", "sandbox; default-src 'none'")
+                    .cacheControl(CacheControl.noStore())
+                    .body(d.bytes());
+        } catch (ChannelGateway.SendException e) {
+            return ResponseEntity.status(502).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/{id}/reply")
     public ResponseEntity<?> reply(@PathVariable Long id, @RequestBody Map<String, String> body, Principal who) {
         try {
@@ -150,8 +177,16 @@ public class AdminMessagesController {
         m.put("status", x.getStatus());
         m.put("reason", x.getReason());
         m.put("suggestion", x.getSuggestion());
+        m.put("attachment", x.getMediaId() == null ? null : attachmentView(x));
         m.put("createdAt", instant(x.getCreatedAt()));
         return m;
+    }
+
+    private static Map<String, Object> attachmentView(ConversationMessage x) {
+        Map<String, Object> a = new LinkedHashMap<>();
+        a.put("type", x.getMediaType());
+        a.put("name", x.getMediaName());
+        return a;
     }
 
     /** An exact moment, so the page can show India time whatever clock the server uses. */

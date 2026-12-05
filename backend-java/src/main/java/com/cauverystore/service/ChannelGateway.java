@@ -140,6 +140,64 @@ public class ChannelGateway {
         }
     }
 
+    /** A file fetched from WhatsApp. */
+    public record Download(byte[] bytes, String mimeType) {}
+
+    static final long MAX_MEDIA_BYTES = 30L * 1024 * 1024;
+
+    /**
+     * Fetches a customer's photo or file from WhatsApp: first its short-lived address, then the file itself.
+     * WhatsApp keeps files for a limited time (about 30 days), so old ones may be gone.
+     */
+    public Download whatsAppMedia(String mediaId) throws SendException {
+        if (!isConfigured(WHATSAPP)) throw new SendException("WhatsApp is not set up yet.");
+        if (mediaId == null || !mediaId.matches("[0-9]{1,40}")) throw new SendException("This attachment can't be found.");
+        String gone = "WhatsApp no longer has this file. It keeps files for about 30 days. Please ask the customer to send it again.";
+        try {
+            HttpRequest info = HttpRequest.newBuilder(URI.create(metaApi + "/" + metaVersion.trim() + "/" + mediaId
+                            + "?phone_number_id=" + whatsappPhoneId.trim()))
+                    .timeout(Duration.ofSeconds(20)).header("Authorization", "Bearer " + whatsappToken.trim()).GET().build();
+            HttpResponse<String> r = http.send(info, HttpResponse.BodyHandlers.ofString());
+            if (r.statusCode() / 100 != 2) throw new SendException(gone);
+            JsonNode n = json.readTree(r.body());
+            String url = n.path("url").asText("");
+            if (n.path("file_size").asLong(0) > MAX_MEDIA_BYTES) throw new SendException("This file is too large to show here.");
+            URI where = URI.create(url);
+            // Only fetch from Meta's own servers, never somewhere a reply could point us.
+            if (!"https".equals(where.getScheme()) || where.getHost() == null || !metaHost(where.getHost())) throw new SendException(gone);
+            HttpRequest file = HttpRequest.newBuilder(where).timeout(Duration.ofSeconds(60))
+                    .header("Authorization", "Bearer " + whatsappToken.trim()).GET().build();
+            HttpResponse<byte[]> f = http.send(file, HttpResponse.BodyHandlers.ofByteArray());
+            if (f.statusCode() / 100 != 2 || f.body().length == 0) throw new SendException(gone);
+            if (f.body().length > MAX_MEDIA_BYTES) throw new SendException("This file is too large to show here.");
+            String mime = n.path("mime_type").asText(f.headers().firstValue("Content-Type").orElse(""));
+            return new Download(f.body(), mime);
+        } catch (SendException e) {
+            throw e;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SendException("Fetching the file was interrupted. Please try again.");
+        } catch (Exception e) {
+            // Never repeat the exception text: it can contain the file's private address.
+            throw new SendException("WhatsApp could not be reached. Please try again in a minute.");
+        }
+    }
+
+    boolean metaHost(String host) {
+        String h = host.toLowerCase(java.util.Locale.ROOT);
+        return h.equals("lookaside.fbsbx.com") || h.endsWith(".fbsbx.com") || h.endsWith(".whatsapp.net")
+                || h.endsWith(".facebook.com") || h.endsWith(".fbcdn.net") || hostOf(metaApi).equals(h);
+    }
+
+    private static String hostOf(String url) {
+        try {
+            String h = URI.create(url).getHost();
+            return h == null ? "" : h.toLowerCase(java.util.Locale.ROOT);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     /** Tells Telegram where to deliver messages. Safe to press more than once. */
     public String connectTelegram() throws SendException {
         if (!isConfigured(TELEGRAM)) throw new SendException("Set the Telegram keys in Railway first.");

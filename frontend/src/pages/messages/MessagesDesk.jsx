@@ -23,6 +23,52 @@ const when = (iso) => {
 };
 const problem = (err, fallback) => err?.response?.data?.error || fallback;
 
+const SHOW_INLINE = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const safeName = (name, type) => (name || `${type || "file"}-from-whatsapp`).replace(/[^\w.\- ]+/g, "_").slice(0, 120);
+
+/** A customer's photo or file. Fetched only when opened, through the staff-only server, never stored. */
+const Attachment = ({ messageId, type, name }) => {
+  const [file, setFile] = useState(null); // { url, mime }
+  const [state, setState] = useState("idle"); // idle, loading, error
+  const [error, setError] = useState("");
+  useEffect(() => () => { if (file) URL.revokeObjectURL(file.url); }, [file]);
+
+  const load = async () => {
+    setState("loading");
+    try {
+      const r = await api.get(`/api/admin/messages/attachment/${messageId}`, { responseType: "blob" });
+      const mime = (r.data.type || "").toLowerCase();
+      setFile({ url: URL.createObjectURL(r.data), mime });
+      setState("idle");
+    } catch (err) {
+      let msg = "The file could not be opened. Please try again.";
+      try { msg = JSON.parse(await err.response.data.text()).error || msg; } catch { /* keep the plain message */ }
+      setError(msg);
+      setState("error");
+    }
+  };
+
+  const label = type === "image" ? "photo" : type === "video" ? "video" : type === "audio" ? "voice note" : type === "sticker" ? "sticker" : "file";
+  if (file && SHOW_INLINE.includes(file.mime)) {
+    return <div className="md-att"><img src={file.url} alt={`Photo sent by the customer`} /><a href={file.url} download={safeName(name, type)}>Save {label}</a></div>;
+  }
+  if (file && file.mime.startsWith("audio/")) {
+    return <div className="md-att"><audio controls src={file.url} /><a href={file.url} download={safeName(name, type)}>Save {label}</a></div>;
+  }
+  if (file && file.mime.startsWith("video/")) {
+    return <div className="md-att"><video controls src={file.url} /><a href={file.url} download={safeName(name, type)}>Save {label}</a></div>;
+  }
+  if (file) {
+    return <div className="md-att"><a className="md-btn soft" href={file.url} download={safeName(name, type)}>Download {name || label}</a></div>;
+  }
+  return (
+    <div className="md-att">
+      <button className="md-btn soft" disabled={state === "loading"} onClick={load}>{state === "loading" ? "Opening..." : `Open ${label}`}</button>
+      {state === "error" && <p className="md-err">{error}</p>}
+    </div>
+  );
+};
+
 /** The messages dashboard: every customer chat and email in one place. Staff only. */
 const MessagesDesk = () => {
   const [view, setView] = useState("chats"); // chats, email or health
@@ -214,6 +260,7 @@ const MessagesDesk = () => {
                   {thread.messages.map((m) => (
                     <div key={m.id} className={`md-msg ${m.author === "CUSTOMER" ? "in" : "out"}${m.status === "FAILED" ? " failed" : ""}`}>
                       <p>{m.body}</p>
+                      {m.attachment && <Attachment messageId={m.id} type={m.attachment.type} name={m.attachment.name} />}
                       <small>
                         {m.author === "BOT" ? "Automatic · " : ""}{when(m.createdAt)}
                         {m.status === "FAILED" && ` · Not sent: ${m.reason}`}
