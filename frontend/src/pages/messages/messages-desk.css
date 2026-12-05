@@ -51,6 +51,8 @@
 .md-msg.out p { background: #e3f1f3; border-color: #c4e0e4; }
 .md-att { margin: 4px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .md-att img, .md-att video { max-width: min(100%, 360px); max-height: 360px; border-radius: 8px; border: 1px solid var(--md-line); }
+.md-follow { margin-bottom: 0.6rem; }
+.md-hint { color: #5b6770; font-size: 0.85rem; margin: 0 0 0.5rem; }
 .md-att-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .md-msg.failed p { background: #fdeceb; border-color: #efc1bd; }
 .md-reply { background: #fff; border-top: 1px solid var(--md-line); padding: 0.8rem 1.25rem; }

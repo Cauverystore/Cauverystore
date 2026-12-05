@@ -50,6 +50,8 @@ public class ChannelGateway {
     @Value("${messages.meta.verify-token:}") String metaVerifyToken;
     @Value("${messages.whatsapp.token:}") String whatsappToken;
     @Value("${messages.whatsapp.phone-number-id:}") String whatsappPhoneId;
+    @Value("${messages.whatsapp.followup-template:}") String followUpTemplate;
+    @Value("${messages.whatsapp.followup-language:en}") String followUpLanguage;
     @Value("${messages.facebook.page-id:}") String pageId;
     @Value("${messages.facebook.page-token:}") String pageToken;
     @Value("${messages.instagram.account-id:}") String instagramId;
@@ -196,6 +198,21 @@ public class ChannelGateway {
         } catch (Exception e) {
             return "";
         }
+    }
+
+    /** Whether a follow-up template is set, so chats past the 24-hour window can be reopened. */
+    public boolean followUpReady() {
+        return isConfigured(WHATSAPP) && set(followUpTemplate);
+    }
+
+    /** Sends the approved follow-up template (no customer data in it) and returns WhatsApp's id for it. */
+    public String sendWhatsAppFollowUp(String to) throws SendException {
+        if (!followUpReady()) throw new SendException("The WhatsApp follow-up message is not set up yet.");
+        String lang = set(followUpLanguage) ? followUpLanguage.trim() : "en";
+        JsonNode r = post(graph(whatsappPhoneId), whatsappToken, Map.of("messaging_product", "whatsapp",
+                "recipient_type", "individual", "to", to, "type", "template",
+                "template", Map.of("name", followUpTemplate.trim(), "language", Map.of("code", lang))), "WhatsApp");
+        return blankToNull(r.path("messages").path(0).path("id").asText(""));
     }
 
     /** Tells Telegram where to deliver messages. Safe to press more than once. */

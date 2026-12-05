@@ -12,6 +12,8 @@ public class ConversationMessage extends BaseEntity {
     public static final String CUSTOMER = "CUSTOMER";
     public static final String BOT = "BOT";
     public static final String PERSON = "PERSON";
+    /** A Meta-approved follow-up sent after WhatsApp's 24-hour window, asking the customer to reply. */
+    public static final String FOLLOW_UP = "FOLLOWUP";
 
     @Column(name = "conversation_id", nullable = false)
     private Long conversationId;

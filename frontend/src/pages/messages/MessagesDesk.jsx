@@ -195,6 +195,18 @@ const MessagesDesk = () => {
     }
   }, "Reply sent");
 
+  const followUp = () => {
+    if (!window.confirm("Send the approved follow-up message on WhatsApp? It asks the customer to reply. WhatsApp charges a small fee for it.")) return;
+    run(async () => {
+      const id = openId;
+      try {
+        await api.post(`/api/admin/messages/${id}/follow-up`);
+      } finally {
+        await loadThread(id, false);
+      }
+    }, "Follow-up sent. When the customer replies, you can chat normally again.");
+  };
+
   const setStatus = (status) => run(async () => {
     await api.put(`/api/admin/messages/${openId}/status`, { status });
     await loadThread(openId, false);
@@ -293,7 +305,7 @@ const MessagesDesk = () => {
                       <p>{m.body}</p>
                       {m.attachment && <Attachment messageId={m.id} type={m.attachment.type} name={m.attachment.name} />}
                       <small>
-                        {m.author === "BOT" ? "Automatic · " : ""}{when(m.createdAt)}
+                        {m.author === "BOT" ? "Automatic · " : m.author === "FOLLOWUP" ? "Follow-up · " : ""}{when(m.createdAt)}
                         {m.status === "FAILED" && ` · Not sent: ${m.reason}`}
                         {m.status === "SENDING" && " · Sending"}
                         {m.author === "CUSTOMER" && m.reason && ["PREVIEW", "NEEDS_PERSON"].includes(m.status) && ` · ${m.status === "PREVIEW" ? "Preview: " : ""}${m.reason}`}
@@ -303,7 +315,18 @@ const MessagesDesk = () => {
                   <div ref={endRef} />
                 </div>
                 <div className="md-reply">
-                  {blocked && <p className="md-err">The customer last wrote more than 24 hours ago. {NAME[c.channel]} does not allow a reply until they write again.</p>}
+                  {blocked && <p className="md-err">The customer last wrote more than 24 hours ago. {NAME[c.channel]} does not allow a normal reply until they write again.</p>}
+                  {blocked && c.canFollowUp && (
+                    <div className="md-row md-follow">
+                      <small>Send WhatsApp's approved follow-up asking them to reply. When they do, you can send your reply. Small fee per follow-up.</small>
+                      <button className="md-btn" disabled={busy} onClick={followUp}>{busy ? "Please wait..." : "Send follow-up"}</button>
+                    </div>
+                  )}
+                  {blocked && c.channel === "WHATSAPP" && !c.canFollowUp && (
+                    <p className="md-hint">{c.followUpReady
+                      ? "A follow-up was already sent since their last message, or they last wrote more than 7 days ago."
+                      : "The follow-up message is not set up yet (WHATSAPP_FOLLOWUP_TEMPLATE in Railway)."}</p>
+                  )}
                   <textarea aria-label="Your reply" rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a reply" disabled={blocked} />
                   <div className="md-row"><small>Check the draft before sending.</small><button className="md-btn" disabled={busy || blocked || !draft.trim()} onClick={send}>{busy ? "Please wait..." : "Send"}</button></div>
                 </div>
