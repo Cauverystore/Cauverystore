@@ -19,6 +19,9 @@ public class Conversation extends BaseEntity {
     /** The sender's id on that channel. For WEB, the SHA-256 of the visitor's secret token. */
     @Column(name = "external_id", nullable = false, length = 100)
     private String externalId;
+    /** WhatsApp's business-scoped user id (e.g. "IN.1349..."). Kept so customers who hide their number stay in one chat. */
+    @Column(name = "wa_user_id", length = 140)
+    private String waUserId;
     @Column(name = "customer_name", length = 200)
     private String customerName;
     /** Only for WEB, when the visitor was signed in. */
@@ -54,6 +57,8 @@ public class Conversation extends BaseEntity {
     public void setLastPreview(String v) { lastPreview = v; }
     public LocalDateTime getLastMessageAt() { return lastMessageAt; }
     public void setLastMessageAt(LocalDateTime v) { lastMessageAt = v; }
+    public String getWaUserId() { return waUserId; }
+    public void setWaUserId(String v) { waUserId = v; }
     public LocalDateTime getLastInboundAt() { return lastInboundAt; }
     public void setLastInboundAt(LocalDateTime v) { lastInboundAt = v; }
     public LocalDateTime getLastNotifiedAt() { return lastNotifiedAt; }

@@ -125,9 +125,10 @@ public class ChannelGateway {
                 return id.isBlank() ? null : to + ":" + id;
             }
             case WHATSAPP: {
-                JsonNode r = post(graph(whatsappPhoneId), whatsappToken, Map.of("messaging_product", "whatsapp",
-                        "recipient_type", "individual", "to", to, "type", "text",
-                        "text", Map.of("preview_url", false, "body", text)), "WhatsApp");
+                Map<String, Object> body = whatsAppTo(to);
+                body.put("type", "text");
+                body.put("text", Map.of("preview_url", false, "body", text));
+                JsonNode r = post(graph(whatsappPhoneId), whatsappToken, body, "WhatsApp");
                 return blankToNull(r.path("messages").path(0).path("id").asText(""));
             }
             case FACEBOOK:
@@ -140,6 +141,19 @@ public class ChannelGateway {
             default:
                 return null; // WEB: the visitor's page collects it.
         }
+    }
+
+    /** A phone number goes in "to"; a customer who hides their number is reached by their user id in "recipient". */
+    static Map<String, Object> whatsAppTo(String to) {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("messaging_product", "whatsapp");
+        m.put("recipient_type", "individual");
+        m.put(isPhone(to) ? "to" : "recipient", to);
+        return m;
+    }
+
+    public static boolean isPhone(String id) {
+        return id != null && id.matches("[0-9]{6,20}");
     }
 
     /** A file fetched from WhatsApp. */
@@ -209,9 +223,10 @@ public class ChannelGateway {
     public String sendWhatsAppFollowUp(String to) throws SendException {
         if (!followUpReady()) throw new SendException("The WhatsApp follow-up message is not set up yet.");
         String lang = set(followUpLanguage) ? followUpLanguage.trim() : "en";
-        JsonNode r = post(graph(whatsappPhoneId), whatsappToken, Map.of("messaging_product", "whatsapp",
-                "recipient_type", "individual", "to", to, "type", "template",
-                "template", Map.of("name", followUpTemplate.trim(), "language", Map.of("code", lang))), "WhatsApp");
+        Map<String, Object> body = whatsAppTo(to);
+        body.put("type", "template");
+        body.put("template", Map.of("name", followUpTemplate.trim(), "language", Map.of("code", lang)));
+        JsonNode r = post(graph(whatsappPhoneId), whatsappToken, body, "WhatsApp");
         return blankToNull(r.path("messages").path(0).path("id").asText(""));
     }
 

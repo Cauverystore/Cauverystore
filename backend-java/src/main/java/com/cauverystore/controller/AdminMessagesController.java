@@ -174,7 +174,7 @@ public class AdminMessagesController {
         m.put("channel", c.getChannel());
         m.put("name", c.getCustomerName() == null || c.getCustomerName().isBlank()
                 ? "Customer " + id.substring(Math.max(0, id.length() - 4)) : c.getCustomerName());
-        m.put("phone", ChannelGateway.WHATSAPP.equals(c.getChannel()) ? "+" + id : null);
+        m.put("phone", ChannelGateway.WHATSAPP.equals(c.getChannel()) && ChannelGateway.isPhone(id) ? "+" + id : null);
         m.put("userId", c.getUserId());
         m.put("status", c.getStatus());
         m.put("unread", c.getUnreadCount());
