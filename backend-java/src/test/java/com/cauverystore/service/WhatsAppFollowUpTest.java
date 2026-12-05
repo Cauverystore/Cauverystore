@@ -58,9 +58,18 @@ class WhatsAppFollowUpTest {
     @Test
     void onlyOnePerCustomerMessage() {
         lastWrote(LocalDateTime.now().minusDays(2));
-        when(messages.countByConversationIdAndAuthorAndCreatedAtAfter(eq(7L), eq(ConversationMessage.FOLLOW_UP), any())).thenReturn(1L);
+        when(messages.countByConversationIdAndAuthorAndStatusAndCreatedAtAfter(eq(7L), eq(ConversationMessage.FOLLOW_UP), eq("SENT"), any())).thenReturn(1L);
         assertFalse(service.canFollowUp(chat));
         assertThrows(IllegalStateException.class, () -> service.followUp(7L, "admin"));
+    }
+
+    @Test
+    void failedFollowUpCanBeRetried() throws Exception {
+        lastWrote(LocalDateTime.now().minusDays(2));
+        when(gateway.sendWhatsAppFollowUp(anyString())).thenThrow(new ChannelGateway.SendException("WhatsApp refused it (400)."));
+        assertThrows(IllegalStateException.class, () -> service.followUp(7L, "admin"));
+        // Only delivered follow-ups count, so the button stays available.
+        assertTrue(service.canFollowUp(chat));
     }
 
     @Test
