@@ -24,46 +24,75 @@ const when = (iso) => {
 const problem = (err, fallback) => err?.response?.data?.error || fallback;
 
 const SHOW_INLINE = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-const safeName = (name, type) => (name || `${type || "file"}-from-whatsapp`).replace(/[^\w.\- ]+/g, "_").slice(0, 120);
+const EXT = {
+  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
+  "video/mp4": "mp4", "video/3gpp": "3gp", "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a",
+  "audio/aac": "aac", "audio/amr": "amr", "application/pdf": "pdf",
+};
+/** A file name Windows can open: the customer's own name if WhatsApp gave one, always with an extension. */
+const fileName = (name, label, messageId, mime) => {
+  const ext = EXT[mime];
+  let n = (name || `whatsapp-${label.replace(/\s+/g, "-")}-${messageId}`).replace(/[^\w.\- ]+/g, "_").slice(0, 120);
+  if (ext && !/\.[a-z0-9]{2,5}$/i.test(n)) n += `.${ext}`;
+  else if (!ext && !/\.[a-z0-9]{2,5}$/i.test(n)) n += ".bin";
+  return n;
+};
+const saveToComputer = (url, name) => {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+};
 
-/** A customer's photo or file. Fetched only when opened, through the staff-only server, never stored. */
+/** A customer's photo, video, voice note or file. Fetched only when asked for, through the staff-only server. */
 const Attachment = ({ messageId, type, name }) => {
   const [file, setFile] = useState(null); // { url, mime }
   const [state, setState] = useState("idle"); // idle, loading, error
   const [error, setError] = useState("");
   useEffect(() => () => { if (file) URL.revokeObjectURL(file.url); }, [file]);
 
-  const load = async () => {
+  const label = type === "image" ? "photo" : type === "video" ? "video" : type === "audio" ? "voice note" : type === "sticker" ? "sticker" : "file";
+
+  const fetchFile = async () => {
+    if (file) return file;
     setState("loading");
     try {
       const r = await api.get(`/api/admin/messages/attachment/${messageId}`, { responseType: "blob" });
-      const mime = (r.data.type || "").toLowerCase();
-      setFile({ url: URL.createObjectURL(r.data), mime });
+      const f = { url: URL.createObjectURL(r.data), mime: (r.data.type || "").toLowerCase() };
+      setFile(f);
       setState("idle");
+      return f;
     } catch (err) {
       let msg = "The file could not be opened. Please try again.";
       try { msg = JSON.parse(await err.response.data.text()).error || msg; } catch { /* keep the plain message */ }
       setError(msg);
       setState("error");
+      return null;
     }
   };
+  const download = async () => {
+    const f = await fetchFile();
+    if (f) saveToComputer(f.url, fileName(name, label, messageId, f.mime));
+  };
 
-  const label = type === "image" ? "photo" : type === "video" ? "video" : type === "audio" ? "voice note" : type === "sticker" ? "sticker" : "file";
-  if (file && SHOW_INLINE.includes(file.mime)) {
-    return <div className="md-att"><img src={file.url} alt={`Photo sent by the customer`} /><a href={file.url} download={safeName(name, type)}>Save {label}</a></div>;
-  }
-  if (file && file.mime.startsWith("audio/")) {
-    return <div className="md-att"><audio controls src={file.url} /><a href={file.url} download={safeName(name, type)}>Save {label}</a></div>;
-  }
-  if (file && file.mime.startsWith("video/")) {
-    return <div className="md-att"><video controls src={file.url} /><a href={file.url} download={safeName(name, type)}>Save {label}</a></div>;
-  }
-  if (file) {
-    return <div className="md-att"><a className="md-btn soft" href={file.url} download={safeName(name, type)}>Download {name || label}</a></div>;
-  }
+  const busy = state === "loading";
+  const downloadButton = <button className="md-btn soft" disabled={busy} onClick={download}>{busy ? "Please wait..." : `Download ${label}`}</button>;
+  let shown = null;
+  if (file && SHOW_INLINE.includes(file.mime)) shown = <img src={file.url} alt="Photo sent by the customer" />;
+  else if (file && file.mime.startsWith("audio/")) shown = <audio controls src={file.url} />;
+  else if (file && file.mime.startsWith("video/")) shown = <video controls src={file.url} />;
+  const canShow = type === "image" || type === "video" || type === "audio" || type === "sticker";
+
   return (
     <div className="md-att">
-      <button className="md-btn soft" disabled={state === "loading"} onClick={load}>{state === "loading" ? "Opening..." : `Open ${label}`}</button>
+      {shown}
+      <div className="md-att-row">
+        {!file && canShow && <button className="md-btn soft" disabled={busy} onClick={fetchFile}>{busy ? "Opening..." : `Open ${label}`}</button>}
+        {downloadButton}
+      </div>
+      {name && <small>{name}</small>}
       {state === "error" && <p className="md-err">{error}</p>}
     </div>
   );
