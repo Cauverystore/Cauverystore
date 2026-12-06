@@ -60,6 +60,12 @@ public class Order extends BaseEntity {
     private Boolean pricesIncludeTax;
 
     /**
+     * Sold while the store was not registered under GST (Tamil Nadu only, no GST charged). The
+     * bill for such an order must not say it includes GST. Null on every older order.
+     */
+    private Boolean noGst;
+
+    /**
      * What the customer paid for gift wrapping, GST inside (null or 0 when not asked for).
      * Wrapping the seller's own goods is part of the same supply, so it is taxed with them.
      */
@@ -187,6 +193,10 @@ public class Order extends BaseEntity {
     public Boolean getPricesIncludeTax() { return this.pricesIncludeTax; }
     public void setPricesIncludeTax(Boolean pricesIncludeTax) { this.pricesIncludeTax = pricesIncludeTax; }
     public boolean isTaxInclusive() { return Boolean.TRUE.equals(this.pricesIncludeTax); }
+    public Boolean getNoGst() { return this.noGst; }
+    public void setNoGst(Boolean noGst) { this.noGst = noGst; }
+    /** Not a bean getter on purpose: getNoGst already names the property for JSON. */
+    public boolean soldWithoutGst() { return Boolean.TRUE.equals(this.noGst); }
 
     public Double getGiftWrapCharge() { return this.giftWrapCharge; }
     public void setGiftWrapCharge(Double giftWrapCharge) { this.giftWrapCharge = giftWrapCharge; }

@@ -16,6 +16,8 @@ public class InvoiceResponse {
     private double tax;
     /** True when the prices already include the GST shown, so it is not added to the total. */
     private boolean taxIncluded;
+    /** Sold while the store was not registered under GST: the bill must not mention GST. */
+    private boolean noGst;
     private double deliveryCharge;
     private double giftWrapCharge;
     private double totalAmount;
@@ -64,6 +66,8 @@ public class InvoiceResponse {
 
     public boolean isTaxIncluded() { return this.taxIncluded; }
     public void setTaxIncluded(boolean taxIncluded) { this.taxIncluded = taxIncluded; }
+    public boolean isNoGst() { return this.noGst; }
+    public void setNoGst(boolean noGst) { this.noGst = noGst; }
 
     @java.lang.SuppressWarnings("all")
     public double getTax() {

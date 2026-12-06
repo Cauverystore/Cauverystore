@@ -32,6 +32,10 @@ public class OrderService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private StockMovementService stockMovements;
 
+    /** Selling unregistered inside Tamil Nadu; null only in unit tests (then never active). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private NoGstModeService noGstMode;
+
     /** Gift wrap price, GST inside. Checkout shows the same figure. */
     public static final double GIFT_WRAP_CHARGE = 49.0;
 
@@ -273,6 +277,10 @@ public class OrderService {
         // A suspended account may see out the orders it already has, but may not start another.
         accountRestrictionService.requireMayPlaceOrder(user);
 
+        // While the store sells without GST it may deliver only inside Tamil Nadu. Checked
+        // before anything is saved or any stock is taken.
+        if (noGstMode != null) noGstMode.requireDeliverable(address);
+
         Address savedAddress = resolveOrCreateAddress(user, address);
 
         Cart cart = cartService.getCart(user);
@@ -370,7 +378,16 @@ public class OrderService {
         // Gift wrap is charged here, by the server, at the price checkout shows. It used to be
         // added to the total on screen only, so the order and the payment disagreed by it.
         double giftWrapCharge = giftWrap ? GIFT_WRAP_CHARGE : 0;
-        double tax = computeGstOnItems(orderItems, subTotal, discount, deliveryCharge, giftWrapCharge);
+        // The store's own goods carry no GST while it is unregistered; only goods from a
+        // registered seller have tax inside them, and delivery and gift wrap follow those goods.
+        List<OrderItem> taxedItems = noGstMode == null ? orderItems : orderItems.stream()
+                .filter(i -> !noGstMode.appliesTo(i.getProduct().getSellerId()))
+                .collect(Collectors.toList());
+        boolean noGst = taxedItems.size() < orderItems.size();
+        double tax = taxedItems.isEmpty() ? 0.0
+                : computeGstOnItems(taxedItems, subTotal, discount,
+                        taxedItems.size() == orderItems.size() ? deliveryCharge : 0,
+                        taxedItems.size() == orderItems.size() ? giftWrapCharge : 0);
         double totalAmount = goodsAmount + deliveryCharge + giftWrapCharge;
 
         order.setItems(orderItems);
@@ -379,7 +396,8 @@ public class OrderService {
         order.setDeliveryCharge(deliveryCharge);
         order.setGiftWrapCharge(giftWrapCharge > 0 ? giftWrapCharge : null);
         order.setTotalAmount(totalAmount);
-        order.setPricesIncludeTax(true);
+        order.setPricesIncludeTax(!noGst || tax > 0);
+        if (noGst) order.setNoGst(true);
 
         if (appliedCoupon != null) {
             couponService.recordUsage(appliedCoupon);
@@ -468,6 +486,7 @@ public class OrderService {
         m.put("deliveryCharge", order.getDeliveryCharge());
         m.put("giftWrapCharge", order.getGiftWrapCharge());
         m.put("pricesIncludeTax", order.isTaxInclusive());
+        m.put("noGst", order.soldWithoutGst());
         m.put("trackingNumber", order.getTrackingNumber());
         m.put("courier", order.getCourier());
         m.put("trackingUrl", order.getShiprocketShipmentId() != null
@@ -534,6 +553,7 @@ public class OrderService {
         invoice.setSubtotal(subtotal);
         invoice.setTax(tax);
         invoice.setTaxIncluded(order.isTaxInclusive());
+        invoice.setNoGst(order.soldWithoutGst());
         invoice.setDeliveryCharge(deliveryCharge);
         invoice.setGiftWrapCharge(order.getGiftWrapCharge() != null ? order.getGiftWrapCharge() : 0);
         invoice.setTotalAmount(order.getTotalAmount());
@@ -994,6 +1014,11 @@ public class OrderService {
             // itself go out under the store's own registration.
             String sellerGstin = new SellerGstinResolver(gstConfigRepo, sellerRegRepo, userRepo)
                     .gstinOf(sellerId).orElse(null);
+            if (sellerGstin == null && order.soldWithoutGst()) {
+                // Sold while the store is not registered under GST: a plain bill, no tax invoice.
+                log.info("Order {} was sold without GST (store not registered); no tax invoice.", orderId);
+                return;
+            }
             if (sellerGstin != null) {
                 // Pass the buyer GSTIN captured at checkout so auto-generated invoices for B2B
                 // supplies are classified as B2B (ITC-eligible) instead of defaulting to B2C/URP.

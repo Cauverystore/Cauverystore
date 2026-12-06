@@ -7,6 +7,8 @@
 // English again (nothing breaks).
 
 const EXACT = {
+  // Selling without GST: delivery only inside Tamil Nadu
+  "For now we deliver only within Tamil Nadu. Please use a Tamil Nadu delivery address.": "outsideDeliveryArea",
   // Signing in, signing up, passwords, OTP
   "Logged out successfully": "loggedOut",
   "Logged out from all devices": "loggedOutAll",

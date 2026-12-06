@@ -140,6 +140,24 @@ const OrderDetail = () => {
     navigate(`/orders/${id}/invoice`);
   };
 
+  // Sold while the store was not registered under GST: a plain bill, never a GST invoice.
+  const handleDownloadBill = async () => {
+    setPdfDl(true);
+    try {
+      const res = await api.get(`/api/orders/${id}/invoice/pdf`, { responseType: "blob" });
+      const blob = new Blob([res.data], { type: "application/pdf" });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `bill-order-${id}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch { setError(t("orderDetail.failedToDownloadInvoicePdf")); }
+    setPdfDl(false);
+  };
+
   const handleDownloadPdf = async () => {
     setPdfDl(true);
     try {
@@ -377,6 +395,9 @@ const OrderDetail = () => {
           <span style={{ color: "var(--color-text-secondary)" }}>{t("cart.totalAmount")}</span>
           <strong>&#8377;{orderTotal.toFixed(2)}</strong>
         </div>
+        {order?.noGst && (
+          <p style={{ fontSize: "0.8rem", color: "var(--color-text-secondary)", margin: "0 0 0.4rem" }}>{t("orderDetail.noGstCharged")}</p>
+        )}
         {order?.pricesIncludeTax && (
           <p style={{ fontSize: "0.8rem", color: "var(--color-text-secondary)", margin: "0 0 0.4rem" }}>{t("orderDetail.pricesIncludeGst")}{order.tax ? <> (&#8377;{order.tax.toFixed(2)})</> : null}
           </p>
@@ -500,6 +521,20 @@ const OrderDetail = () => {
 
       {/* Action buttons */}
       <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+        {order?.noGst && !hasInvoice ? (
+          <button
+            onClick={handleDownloadBill}
+            disabled={pdfDl}
+            className="invoice-btn"
+            style={{
+              padding: "0.6rem 1.25rem", background: "var(--color-primary)", color: "#fff",
+              border: "none", borderRadius: "var(--radius-sm)", fontSize: "0.9rem",
+              fontWeight: 600, cursor: pdfDl ? "not-allowed" : "pointer", opacity: pdfDl ? 0.7 : 1
+            }}
+          >
+            {pdfDl ? t("orderDetail.downloading") : t("orderDetail.downloadBill")}
+          </button>
+        ) : (
         <button
           onClick={handleViewInvoice}
           className="invoice-btn"
@@ -511,6 +546,7 @@ const OrderDetail = () => {
         >
           {hasInvoice ? t("orderDetail.viewGstInvoice") : t("orderDetail.checkInvoice")}
         </button>
+        )}
         {hasInvoice && (
           <button
             onClick={handleDownloadPdf}

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Store, Lock, CreditCard, Mail, Receipt, Banknote } from 'lucide-react';
 import api from '../../api/axios';
 import { useToast } from '../../admin/context/ToastContext';
+import { useConfirm } from '../../components/ConfirmDialog';
 
 const TABS = [
   { id: 'store', label: 'Store Settings', icon: <Store size={18} /> },
@@ -20,14 +21,14 @@ const initialSettings = {
   payment: { razorpayKeyId: '', enableCod: true, enableOnlinePayments: true, currency: 'INR' },
   cod: { minOrderValue: 1000, maxOrderValue: 3000 },
   email: { fromName: '', fromEmail: '', smtpHost: '', smtpPort: 587, smtpUser: '', smtpPass: '' },
-  tax: { gstRate: 18, enableTax: true, taxCalculationMethod: 'inclusive', hsnRequired: false },
+  tax: { gstRate: 18, enableTax: true, taxCalculationMethod: 'inclusive', hsnRequired: false, sellWithoutGstTnOnly: false },
 };
 
 // The server stores every value as text, so "false" must not be treated as true.
 const BOOLEAN_KEYS = {
   security: ['requireOtp'],
   payment: ['enableCod', 'enableOnlinePayments'],
-  tax: ['enableTax', 'hsnRequired'],
+  tax: ['enableTax', 'hsnRequired', 'sellWithoutGstTnOnly'],
 };
 const NUMBER_KEYS = {
   security: ['minPasswordLength', 'maxLoginAttempts', 'sessionTimeout'],
@@ -168,6 +169,12 @@ const SettingsSection = ({ title, fields, children, editing, setEditing, onSave,
 
 const PlatformSettings = () => {
   const { showToast } = useToast();
+  const confirm = useConfirm();
+  // Whether the store is selling without GST right now (switch on AND no GSTIN saved).
+  const [noGstActive, setNoGstActive] = useState(null);
+  const refreshNoGst = () => api.get('/api/settings/delivery-area')
+    .then(r => setNoGstActive(!!r.data?.noGst)).catch(() => setNoGstActive(null));
+  useEffect(() => { refreshNoGst(); }, []);
   const [activeTab, setActiveTab] = useState('store');
   const [settings, setSettings] = useState(initialSettings);
   const [loading, setLoading] = useState(true);
@@ -248,6 +255,21 @@ const PlatformSettings = () => {
       setError(problem);
       return;
     }
+    // Selling without GST is lawful only inside the conditions below, so turning it on is
+    // always confirmed with them spelled out.
+    if (section === 'tax' && settings.tax.sellWithoutGstTnOnly && !(snapshot.tax || {}).sellWithoutGstTnOnly) {
+      const ok = await confirm({
+        title: 'Sell without GST, Tamil Nadu only?',
+        message: 'Only turn this on if ALL of these are true: (1) you have no GST registration yet; '
+          + '(2) you will deliver only inside Tamil Nadu - the store will block other states; '
+          + '(3) your sales stay under Rs 40 lakh a year; (4) you sell only on your own website, '
+          + 'and no other sellers list products here. No GST will be shown or charged on your own '
+          + 'products. When you save a real GSTIN in GST Compliance, this stops by itself. '
+          + 'Check with your CA before switching it on.',
+        confirmLabel: 'Yes, turn it on',
+      });
+      if (!ok) return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -260,6 +282,7 @@ const PlatformSettings = () => {
       setSettings(flatToNested(res.data));
       setEditState(prev => ({ ...prev, [section]: false }));
       showToast(`${SECTION_NAMES[section]} settings saved`, 'success');
+      if (section === 'tax') refreshNoGst();
     } catch (err) {
       const msg = err.response?.data?.message || err.response?.data?.error || 'Failed to save settings';
       setError(msg);
@@ -363,6 +386,23 @@ const PlatformSettings = () => {
         <SettingField label="Tax Calculation Method" value={settings.tax.taxCalculationMethod} onChange={updateSetting('tax', 'taxCalculationMethod')} editing={editState.tax} type="select" options={['inclusive', 'exclusive']} />
         <SettingField label="Require HSN Code" value={settings.tax.hsnRequired} onChange={updateSetting('tax', 'hsnRequired')} editing={editState.tax} type="boolean" />
       </div>
+      <div className="admin-form-row">
+        <SettingField label="Sell without GST (Tamil Nadu only)" value={settings.tax.sellWithoutGstTnOnly} onChange={updateSetting('tax', 'sellWithoutGstTnOnly')} editing={editState.tax} type="boolean" />
+      </div>
+      <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '0 0 0.5rem' }}>
+        For selling before you have a GSTIN. While on, your own products are sold with no GST, customers get a plain
+        bill instead of a GST invoice, and orders are accepted only for Tamil Nadu addresses. It stops by itself
+        once a real GSTIN is saved in GST Compliance.
+      </p>
+      {noGstActive !== null && (
+        <p style={{ fontSize: '0.85rem', fontWeight: 600, margin: 0, color: noGstActive ? '#0f766e' : '#64748b' }}>
+          {noGstActive
+            ? 'Right now: selling without GST, Tamil Nadu only.'
+            : settings.tax.sellWithoutGstTnOnly
+              ? 'Right now: not in use, because a GSTIN is saved. Sales are taxed as normal.'
+              : 'Right now: off. Checkout needs a saved GSTIN.'}
+        </p>
+      )}
     </SettingsSection>
   );
 

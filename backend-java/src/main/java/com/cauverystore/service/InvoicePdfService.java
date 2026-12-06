@@ -28,7 +28,8 @@ public class InvoicePdfService {
             document.add(new Paragraph(" "));
 
             Font titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 20, PdfBrandingUtil.TEAL);
-            Paragraph title = new Paragraph("INVOICE", titleFont);
+            // A seller who is not registered under GST may not issue a tax invoice; theirs is a bill.
+            Paragraph title = new Paragraph(invoice.isNoGst() ? "BILL" : "INVOICE", titleFont);
             title.setAlignment(Element.ALIGN_CENTER);
             document.add(title);
             document.add(new Paragraph(" "));
@@ -90,7 +91,7 @@ public class InvoicePdfService {
             // and place of supply to justify it.
             // On orders with GST-inclusive prices the tax is already inside the subtotal and
             // delivery, so it is shown under the total as "included" rather than as an addition.
-            if (!invoice.isTaxIncluded()) {
+            if (!invoice.isTaxIncluded() && !invoice.isNoGst()) {
                 totalsTable.addCell(new Phrase("GST:", normalFont));
                 totalsTable.addCell(new Phrase(money(invoice.getTax()), normalFont));
             }
@@ -114,6 +115,12 @@ public class InvoicePdfService {
             }
 
             document.add(totalsTable);
+
+            if (invoice.isNoGst()) {
+                document.add(new Paragraph(" "));
+                document.add(new Paragraph("The seller is not registered under GST, so no GST has "
+                        + "been charged on this bill.", normalFont));
+            }
 
             document.close();
             return out.toByteArray();

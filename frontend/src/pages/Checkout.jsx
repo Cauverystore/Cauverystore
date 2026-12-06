@@ -34,6 +34,13 @@ const Checkout = () => {
   const [serverTax, setServerTax] = useState(null);
   const [serverDelivery, setServerDelivery] = useState(0);
   const [bill, setBill] = useState(null);
+  // Set while the store sells without GST: it then delivers only inside one state (Tamil Nadu).
+  const [deliveryArea, setDeliveryArea] = useState(null);
+  useEffect(() => {
+    api.get("/api/settings/delivery-area")
+      .then((r) => setDeliveryArea(r.data?.stateOnly ? r.data.state : null))
+      .catch(() => setDeliveryArea(null));
+  }, []);
   const [billLoading, setBillLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [placing, setPlacing] = useState(false);
@@ -221,7 +228,8 @@ const Checkout = () => {
     // The server refuses to invoice goods it cannot tax, so taking payment for them would only
     // produce a payment with no lawful invoice behind it and a refund to arrange afterwards.
     if (bill && bill.canProceed === false) {
-      setError(bill.message || tr("checkout.someItemsInThisOrder"));
+      setError(bill.outsideDeliveryArea ? tr("checkout.outsideDeliveryArea")
+        : (bill.message || tr("checkout.someItemsInThisOrder")));
       return;
     }
     if (!taxKnown) {
@@ -406,6 +414,12 @@ const Checkout = () => {
               </div>
             )}
 
+            {deliveryArea && (
+              <div role="note" style={{
+                margin: "0 0 0.75rem", padding: "0.55rem 0.75rem", borderRadius: 6,
+                background: "#ecfeff", border: "1px solid #a5f3fc", color: "#0e7490", fontSize: "0.85rem",
+              }}>{tr("checkout.tnOnlyNotice")}</div>
+            )}
             {(savedAddresses.length === 0 || showNewAddr) && (
               <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
                 {[
@@ -678,7 +692,13 @@ const Checkout = () => {
             </div>
             {/* GST, itemised. A basket can carry four different rates at once, so a single
                 figure is nothing the customer could check against their invoice. */}
-            {bill?.lines?.length > 0 && (
+            {bill?.noGst && bill.totalTax === 0 && bill?.lines?.length > 0 && (
+              <div style={{
+                margin: "0.75rem 0", padding: "0.6rem", borderRadius: 6, fontSize: "0.78rem",
+                background: "var(--color-bg, #f9fafb)", border: "1px solid var(--color-border)",
+              }}>{tr("checkout.noGstNote")}</div>
+            )}
+            {bill?.lines?.length > 0 && !(bill.noGst && bill.totalTax === 0) && (
               <div style={{
                 margin: "0.75rem 0", padding: "0.6rem", borderRadius: 6,
                 background: "var(--color-bg, #f9fafb)", border: "1px solid var(--color-border)",
@@ -710,7 +730,14 @@ const Checkout = () => {
               </div>
             )}
 
-            {!bill?.lines?.length && (
+            {bill?.outsideDeliveryArea && (
+              <div style={{
+                margin: "0.5rem 0", padding: "0.55rem", borderRadius: 6,
+                background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c",
+                fontSize: "0.75rem",
+              }}>{tr("checkout.outsideDeliveryArea")}</div>
+            )}
+            {!bill?.lines?.length && !bill?.outsideDeliveryArea && (
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem", fontSize: "0.9rem" }}>
                 <span style={{ color: "var(--color-text-secondary)" }}>{tr("checkout.gstIncluded")}</span>
                 <span>

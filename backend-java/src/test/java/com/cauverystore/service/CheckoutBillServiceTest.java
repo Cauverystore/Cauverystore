@@ -42,6 +42,7 @@ class CheckoutBillServiceTest {
     @Mock private GstConfigurationRepository gstConfigRepo;
     @Mock private SellerRegistrationRepository sellerRegRepo;
     @Mock private UserRepository userRepo;
+    @Mock private NoGstModeService noGst;
 
     private CheckoutBillService service;
     private User user;
@@ -49,7 +50,7 @@ class CheckoutBillServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CheckoutBillService(cartService, rateResolver, invoiceService, gstConfigRepo, sellerRegRepo, userRepo);
+        service = new CheckoutBillService(cartService, rateResolver, invoiceService, gstConfigRepo, sellerRegRepo, userRepo, noGst);
         user = new User();
         user.setId(7L);
         cart = new Cart();
@@ -345,5 +346,68 @@ class CheckoutBillServiceTest {
         addToCart(listedByStore(1L, 1L, "Cotton T-Shirt", 399.0), 1);
 
         assertEquals(Boolean.FALSE, service.billFor(user, new Address()).get("canProceed"));
+    }
+
+    // ------------------------------------------------------------- selling without GST (TN only)
+
+    private Product storeProduct(long productId, String name, double price) {
+        Product p = new Product();
+        p.setId(productId);
+        p.setSellerId(1L);
+        p.setName(name);
+        p.setPrice(price);
+        return p;
+    }
+
+    @Test
+    void noGstModeBillsTheStoresGoodsWithoutTax() {
+        when(noGst.active()).thenReturn(true);
+        when(noGst.deliversTo(any())).thenReturn(true);
+        when(noGst.appliesTo(1L)).thenReturn(true);
+        addToCart(storeProduct(5L, "Steel Bottle", 299.0), 2);
+
+        Map<String, Object> bill = service.billFor(user, new Address());
+
+        assertEquals(true, bill.get("canProceed"));
+        assertEquals(0.0, bill.get("totalTax"));
+        assertEquals(598.0, bill.get("payable"));
+        assertEquals("NO_GST", bill.get("taxType"));
+        assertEquals(true, bill.get("noGst"));
+        assertEquals(false, bill.get("pricesIncludeTax"));
+        assertEquals(true, lines(bill).get(0).get("noGst"));
+        // No rate lookup at all: an unregistered seller has no GST to work out.
+        verify(rateResolver, never()).resolve(any(), anyBoolean(), any(), anyDouble());
+    }
+
+    @Test
+    void noGstModeStopsAnAddressOutsideTamilNadu() {
+        when(noGst.active()).thenReturn(true);
+        when(noGst.deliversTo(any())).thenReturn(false);
+        when(noGst.appliesTo(1L)).thenReturn(true);
+        when(invoiceService.resolveDeliveryState(any())).thenReturn("29");
+        addToCart(storeProduct(5L, "Steel Bottle", 299.0), 1);
+
+        Map<String, Object> bill = service.billFor(user, new Address());
+
+        assertEquals(false, bill.get("canProceed"));
+        assertEquals(true, bill.get("outsideDeliveryArea"));
+        assertEquals(NoGstModeService.OUTSIDE_AREA_MESSAGE, bill.get("message"));
+        assertTrue(lines(bill).isEmpty());
+    }
+
+    @Test
+    void modeSwitchedOffLeavesTheBillAsBefore() {
+        when(noGst.active()).thenReturn(false);
+        Product lungi = seller(1L, 100L, "Cotton Lungi", 450.0, "33");
+        addToCart(lungi, 1);
+        when(rateResolver.resolve(eq(lungi), anyBoolean(), any(), anyDouble()))
+                .thenReturn(resolved(5.0, false, "52095110"));
+
+        Map<String, Object> bill = service.billFor(user, new Address());
+
+        assertEquals("CGST+SGST", bill.get("taxType"));
+        assertEquals(false, bill.get("noGst"));
+        assertEquals(true, bill.get("pricesIncludeTax"));
+        verify(noGst, never()).deliversTo(any());
     }
 }

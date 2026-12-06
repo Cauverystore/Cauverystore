@@ -217,7 +217,10 @@
     "gstIncluded": "GST (included)",
     "thisOrderCannotBePlaced": "This order cannot be placed yet.",
     "giftWrap": "Gift Wrap",
-    "itemsCount": "Items ({{count}})"
+    "itemsCount": "Items ({{count}})",
+    "tnOnlyNotice": "For now we deliver only within Tamil Nadu.",
+    "outsideDeliveryArea": "For now we deliver only within Tamil Nadu. Please use a Tamil Nadu delivery address.",
+    "noGstNote": "The seller is not registered under GST, so no GST is charged."
   },
   "orders": {
     "title": "My orders",
@@ -834,7 +837,9 @@
     "cancelling": "Cancelling...",
     "cancelOrder": "Cancel Order",
     "returnReplace": "Return / Replace",
-    "orderNo": "Order #{{id}}"
+    "orderNo": "Order #{{id}}",
+    "noGstCharged": "No GST charged (seller not registered under GST).",
+    "downloadBill": "Download bill"
   },
   "orderSuccess": {
     "thankYouYourOrderIs": "Thank you. Your order is placed.",
@@ -1676,6 +1681,7 @@
     "returnNotFound": "This return could not be found.",
     "returnNotCredited": "This return has not been refunded yet. It has to pass its quality check first.",
     "gstinNeeded": "A bill-to / ship-to order needs the buyer's GSTIN.",
-    "consigneeNeeded": "Please tell us who is receiving the goods (their name and address)."
+    "consigneeNeeded": "Please tell us who is receiving the goods (their name and address).",
+    "outsideDeliveryArea": "For now we deliver only within Tamil Nadu. Please use a Tamil Nadu delivery address."
   }
 }

@@ -448,6 +448,13 @@ public class SuperAdminController {
         }
         boolean codChanged = body.containsKey(CodLimitService.MIN_KEY) || body.containsKey(CodLimitService.MAX_KEY);
         List<PlatformSetting> saved = platformSettingsService.updateSettings(body);
+        if (body.containsKey(com.cauverystore.service.NoGstModeService.SETTING_KEY)) {
+            auditService.log(authorizationService.getCurrentUserId(), authorizationService.getCurrentUserEmail(),
+                    "NO_GST_MODE_UPDATED", "PlatformSetting", null,
+                    "Sell without GST (Tamil Nadu only) switched "
+                            + ("true".equalsIgnoreCase(String.valueOf(body.get(com.cauverystore.service.NoGstModeService.SETTING_KEY)).trim()) ? "ON" : "OFF"),
+                    null);
+        }
         if (codChanged) {
             auditService.log(authorizationService.getCurrentUserId(), authorizationService.getCurrentUserEmail(),
                     "COD_LIMITS_UPDATED", "PlatformSetting", null,
