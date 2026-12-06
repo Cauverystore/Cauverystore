@@ -139,4 +139,18 @@ class NoGstModeServiceTest {
         }
         throw new IllegalStateException("no check digit");
     }
+
+    @Test
+    void coversTheStoresOwnSellerAccountButNoOtherSeller() {
+        switchOn("true");
+        service.setOwnSellerIds("46, x");
+        User own = new User();
+        own.setId(46L);
+        own.setRole(Role.SELLER);
+        when(userRepo.findById(46L)).thenReturn(Optional.of(own));
+        assertTrue(service.appliesTo(46L));
+        assertTrue(service.appliesTo(1L));
+        assertFalse(service.appliesTo(2L));
+        assertFalse(service.appliesTo(null));
+    }
 }
