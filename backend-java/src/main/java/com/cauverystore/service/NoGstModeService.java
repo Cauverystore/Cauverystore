@@ -5,7 +5,12 @@ import com.cauverystore.entities.PlatformSetting;
 import com.cauverystore.repository.GstConfigurationRepository;
 import com.cauverystore.repository.SellerRegistrationRepository;
 import com.cauverystore.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Selling without a GST registration, inside Tamil Nadu only.
@@ -24,7 +29,9 @@ import org.springframework.stereotype.Service;
  * in Admin → GST Compliance the store is registered, this mode stops by itself, and every sale is
  * taxed and invoiced as before. Leaving the switch on afterwards does nothing.
  *
- * It covers only products the store lists itself. A third-party seller without a GSTIN stays
+ * It covers only products the store lists itself: products listed by an admin account, and
+ * products of the seller accounts named in {@code erpnext.store-seller-ids} (the owner's own
+ * trading account, "Cauvery Retail Store", id 46 by default). A third-party seller without a GSTIN stays
  * blocked: a marketplace selling for others must register, so that case is not this one.
  *
  * <h2>What changes while it applies</h2>
@@ -46,6 +53,7 @@ public class NoGstModeService {
     private final PlatformSettingsService settings;
     private final SellerGstinResolver gstinResolver;
     private final GstInvoiceService invoiceService;
+    private Set<Long> ownSellerIds = Collections.emptySet();
 
     public NoGstModeService(PlatformSettingsService settings,
                             GstConfigurationRepository gstConfigRepo,
@@ -55,6 +63,29 @@ public class NoGstModeService {
         this.settings = settings;
         this.gstinResolver = new SellerGstinResolver(gstConfigRepo, sellerRegRepo, userRepo);
         this.invoiceService = invoiceService;
+    }
+
+    /** Seller accounts that are the store's own business (same setting the ERPNext sync uses). */
+    @Value("${erpnext.store-seller-ids:}")
+    public void setOwnSellerIds(String ids) {
+        Set<Long> parsed = new HashSet<>();
+        if (ids != null) {
+            for (String part : ids.split(",")) {
+                String t = part.trim();
+                if (t.isEmpty()) continue;
+                try {
+                    parsed.add(Long.parseLong(t));
+                } catch (NumberFormatException ignored) {
+                    // a bad entry is skipped; the rest still count
+                }
+            }
+        }
+        this.ownSellerIds = parsed;
+    }
+
+    /** True when this seller is the store: an admin account or one of the store's own seller accounts. */
+    public boolean isStoreOwned(Long sellerId) {
+        return sellerId != null && (ownSellerIds.contains(sellerId) || gstinResolver.isStore(sellerId));
     }
 
     /** Whether the super admin has turned the switch on (it may still be inactive, see {@link #active()}). */
@@ -70,7 +101,7 @@ public class NoGstModeService {
 
     /** True when this seller's goods are sold without GST right now: the mode is active and they are the store's own. */
     public boolean appliesTo(Long sellerId) {
-        return gstinResolver.isStore(sellerId) && active();
+        return isStoreOwned(sellerId) && active();
     }
 
     /**
