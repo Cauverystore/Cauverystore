@@ -65,6 +65,11 @@ public class SellerGstinResolver {
                 .findFirst();
     }
 
+    /** True when this seller is the store itself (a product listed by ADMIN / SUPER_ADMIN). */
+    public boolean isStore(Long sellerId) {
+        return sellerId != null && isStoreStaff(sellerId);
+    }
+
     private boolean isStoreStaff(Long userId) {
         if (userRepo == null) return false;
         return userRepo.findById(userId)

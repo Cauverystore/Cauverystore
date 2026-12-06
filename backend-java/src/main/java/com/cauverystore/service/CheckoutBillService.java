@@ -56,13 +56,16 @@ public class CheckoutBillService {
     private final GstConfigurationRepository gstConfigRepo;
     private final SellerRegistrationRepository sellerRegRepo;
     private final SellerGstinResolver gstinResolver;
+    private final NoGstModeService noGst;
 
     public CheckoutBillService(CartService cartService,
                                GstRateResolver rateResolver,
                                GstInvoiceService invoiceService,
                                GstConfigurationRepository gstConfigRepo,
                                SellerRegistrationRepository sellerRegRepo,
-                               UserRepository userRepo) {
+                               UserRepository userRepo,
+                               NoGstModeService noGst) {
+        this.noGst = noGst;
         this.cartService = cartService;
         this.rateResolver = rateResolver;
         this.invoiceService = invoiceService;
@@ -95,7 +98,17 @@ public class CheckoutBillService {
         List<Map<String, Object>> blocked = new ArrayList<>();
         double taxable = 0, cgst = 0, sgst = 0, igst = 0, cess = 0;
         boolean anyInterState = false;
+        boolean anyNoGst = false;
         int unavailable = 0;
+
+        // Selling unregistered is allowed only inside Tamil Nadu (see NoGstModeService). An
+        // address outside it stops the order here, before the customer is asked to pay.
+        boolean noGstActive = noGst != null && noGst.active();
+        boolean outsideArea = noGstActive && deliveryStateCode != null && !noGst.deliversTo(deliveryAddress);
+        if (outsideArea) {
+            placeOfSupplyNote = NoGstModeService.OUTSIDE_AREA_MESSAGE;
+            deliveryStateCode = null;
+        }
 
         // With no destination there is no place of supply, and every line's tax heads are
         // unknowable. Pricing them anyway would mean picking intra-state and quoting a split
@@ -113,6 +126,28 @@ public class CheckoutBillService {
             int qty = item.getQuantity() > 0 ? item.getQuantity() : 1;
             double unitPrice = unitPriceOf(item);
             double lineValue = round(unitPrice * qty);
+
+            // The store's own goods while it is not registered: no GST is charged or shown.
+            if (noGstActive && noGst.appliesTo(product.getSellerId())) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("productId", product.getId());
+                row.put("description", product.getName());
+                row.put("quantity", qty);
+                row.put("unitPrice", unitPrice);
+                row.put("taxableValue", lineValue);
+                row.put("gstRate", 0);
+                row.put("cgstAmount", 0.0);
+                row.put("sgstAmount", 0.0);
+                row.put("igstAmount", 0.0);
+                row.put("cessAmount", 0.0);
+                row.put("taxAmount", 0.0);
+                row.put("noGst", true);
+                row.put("lineTotal", lineValue);
+                lines.add(row);
+                taxable += lineValue;
+                anyNoGst = true;
+                continue;
+            }
 
             // Each seller's own state decides the heads for their lines - a basket spanning two
             // states can be IGST on one line and CGST+SGST on another.
@@ -182,7 +217,11 @@ public class CheckoutBillService {
         // Equal to the sum of the line prices: the tax is inside them, not on top.
         bill.put("payable", round(taxable + totalTax + totalCess));
         bill.put("placeOfSupply", deliveryStateCode);
-        bill.put("taxType", deliveryStateCode == null ? null : (anyInterState ? "IGST" : "CGST+SGST"));
+        bill.put("taxType", deliveryStateCode == null ? null
+                : (anyNoGst && totalTax == 0 ? "NO_GST" : (anyInterState ? "IGST" : "CGST+SGST")));
+        bill.put("noGst", anyNoGst);
+        bill.put("deliveryArea", noGstActive ? NoGstModeService.HOME_STATE_NAME : null);
+        bill.put("outsideDeliveryArea", outsideArea);
         bill.put("blocked", blocked);
         bill.put("canProceed", blocked.isEmpty() && !lines.isEmpty() && deliveryStateCode != null);
 
@@ -198,9 +237,12 @@ public class CheckoutBillService {
             log.warn("Checkout blocked for user {}: {} untaxable line(s)", user.getId(), blocked.size());
         }
         // Delivery and any discount are applied by the caller; this is the goods and their tax.
-        bill.put("pricesIncludeTax", true);
-        bill.put("note", "Prices include GST. The tax inside each item is worked out from its HSN "
-                + "code and the CBIC rate in force today. Delivery and discounts are shown separately.");
+        bill.put("pricesIncludeTax", !anyNoGst || totalTax > 0);
+        bill.put("note", anyNoGst && totalTax == 0
+                ? "The seller is not registered under GST, so no GST is charged. Delivery and "
+                        + "discounts are shown separately."
+                : "Prices include GST. The tax inside each item is worked out from its HSN "
+                        + "code and the CBIC rate in force today. Delivery and discounts are shown separately.");
         return bill;
     }
 

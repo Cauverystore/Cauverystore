@@ -75,6 +75,10 @@ public class ProductComplianceService {
     private final PlatformSettingsService settings;
     private final SellerGstinResolver gstinResolver;
 
+    /** Selling unregistered inside Tamil Nadu; null only in unit tests (then never active). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private NoGstModeService noGstMode;
+
     // Store-wide defaults: details that are the same for every product, so nobody types them 300
     // times. They only fill blanks; anything saved on a product's own Compliance form wins.
     @org.springframework.beans.factory.annotation.Value("${compliance.defaults.care-email:}")
@@ -272,7 +276,9 @@ public class ProductComplianceService {
         k.require("sellerId", "Seller", "seller", true, p.getSellerId() != null);
         if (p.getSellerId() != null) {
             SellerIdentity s = sellers.computeIfAbsent(p.getSellerId(), this::sellerIdentity);
-            k.require("sellerGstin", "Seller GSTIN", "seller", true, has(s.gstin()));
+            // While the store sells unregistered (Tamil Nadu only), its own products need no GSTIN.
+            boolean unregisteredStore = !has(s.gstin()) && noGstMode != null && noGstMode.appliesTo(p.getSellerId());
+            k.require("sellerGstin", "Seller GSTIN", "seller", true, unregisteredStore || has(s.gstin()));
             if (has(s.gstin())) {
                 k.valid("sellerGstin", "Seller GSTIN", "seller", true, ComplianceFormats.isValidGstin(s.gstin()),
                         "The seller's GSTIN fails its format or check-digit test.");
