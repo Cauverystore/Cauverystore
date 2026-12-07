@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { getWishlist, addToWishlist, removeFromWishlist } from "../services/wishlistService";
+import { hasWishlist } from "../utils/rolePermissions";
 
 const WishlistContext = createContext({ ids: new Set(), loaded: false, toggle: () => {}, refresh: () => {} });
 
@@ -11,7 +12,8 @@ export const WishlistProvider = ({ children }) => {
 
   const refresh = useCallback(async () => {
     const token = localStorage.getItem("accessToken");
-    if (!token) { setIds(new Set()); setLoaded(true); return; }
+    // Only customers have a wishlist; for staff and sellers the server answers "access denied".
+    if (!token || !hasWishlist()) { setIds(new Set()); setLoaded(true); return; }
     try {
       const { data } = await getWishlist();
       setIds(new Set((data || []).map(extractProductId).filter(Boolean)));

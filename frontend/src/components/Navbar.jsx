@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { getDefaultRoute, hasCart } from "../utils/rolePermissions";
 import { Link, useNavigate } from "react-router-dom";
 import CartDrawer from "./CartDrawer";
 import api from "../api/axios";
@@ -90,7 +91,8 @@ const Navbar = () => {
   }, []);
 
   useEffect(() => {
-    if (!token) return;
+    // Staff and sellers have no cart; asking for one only gets "access denied".
+    if (!token || !hasCart()) return;
     let cancelled = false;
     const refreshCartCount = () => {
       import("../services/cartService").then(({ getCart }) => {
@@ -130,7 +132,9 @@ const Navbar = () => {
         </div>
         <div style={{ display: "flex", gap: "1.25rem", alignItems: "center" }}>
           <Link to="/contact" style={{ color: "#fff", textDecoration: "none", opacity: 0.85 }}>{t("nav.support")}</Link>
-          {["SELLER", "ADMIN", "SUPER_ADMIN"].some((r) => userRoles.includes(r)) ? (
+          {["SUPER_ADMIN", "ADMIN", "EXECUTIVE"].some((r) => userRoles.includes(r)) ? (
+            <Link to={getDefaultRoute(["SUPER_ADMIN", "ADMIN", "EXECUTIVE"].find((r) => userRoles.includes(r)))} style={{ color: "#CCEDF1", textDecoration: "none", opacity: 0.85 }}>{t("nav.adminDashboard")}</Link>
+          ) : userRoles.includes("SELLER") ? (
             <Link to="/seller/dashboard" style={{ color: "#CCEDF1", textDecoration: "none", opacity: 0.85 }}>{t("nav.sellerDashboard")}</Link>
           ) : (
             <Link to="/seller/register" style={{ color: "#fff", textDecoration: "none", opacity: 0.85 }}>{t("nav.becomeSeller")}</Link>
