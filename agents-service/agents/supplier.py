@@ -282,6 +282,53 @@ def _availability(value: str) -> bool | None:
     return None
 
 
+# factori.com shows no Product data; its "add to cart" form carries the product instead:
+# data-product-name, data-mrp, data-stock, data-gst (percent) and data-below-hundred-units, a
+# {quantity: price per piece} map. Those prices are before GST, so GST is added to get the cost.
+_CART_FORM = re.compile(r'<form\b[^>]*\bdata-below-hundred-units\s*=\s*"[^"]*"[^>]*>', re.S | re.I)
+_TAG_ATTR = re.compile(r'\b(data-[a-z0-9-]+)\s*=\s*"([^"]*)"', re.I)
+_BULK_TITLE_TAIL = re.compile(r"\s+(in\s+)?bulk\b.*$", re.I)
+
+
+def _cart_form_product(page_html: str) -> dict | None:
+    """The product from a factori-style cart form, or None if the page has none."""
+    m = _CART_FORM.search(page_html)
+    if not m:
+        return None
+    attrs = {k.lower(): html.unescape(v) for k, v in _TAG_ATTR.findall(m.group(0))}
+    try:
+        ladder = json.loads(attrs.get("data-below-hundred-units") or "{}")
+    except ValueError:
+        return None
+    if not isinstance(ladder, dict) or not ladder:
+        return None
+    try:
+        moq = max(1, int(float(attrs.get("data-moq") or 1)))
+    except ValueError:
+        moq = 1
+    before_gst = _amount(ladder.get(str(moq)))
+    if before_gst is None:
+        firsts = sorted((int(k), v) for k, v in ladder.items() if str(k).isdigit())
+        before_gst = _amount(firsts[0][1]) if firsts else None
+    if before_gst is None:
+        return None
+    gst = _amount(attrs.get("data-gst")) or 0.0
+    try:
+        stock = int(float(attrs.get("data-stock") or attrs.get("data-stock-available") or 0))
+    except ValueError:
+        stock = 0
+    return {
+        "name": (attrs.get("data-product-name") or "").strip(),
+        "cost": round(before_gst * (1 + gst / 100), 2),
+        "before_gst": before_gst,
+        "gst": gst,
+        "moq": moq,
+        "mrp": _amount(attrs.get("data-mrp")),
+        "stock": stock,
+        "thumb": (attrs.get("data-product-thumb") or "").strip(),
+    }
+
+
 def parse_product_page(page_html: str, url: str) -> SupplierProduct:
     """Reads one product from a page's own data. Raises SupplierError if it is not a product page."""
     host = (urlparse(url).hostname or "").lower()
@@ -289,6 +336,9 @@ def parse_product_page(page_html: str, url: str) -> SupplierProduct:
     meta = _meta(page_html)
     og_type = _first(meta, "og:type").lower()
     meta_price = _amount(_first(meta, "product:price:amount", "og:price:amount", "product:sale_price:amount", "price"))
+    cart = None if ld else _cart_form_product(page_html)
+    if cart:
+        return _cart_form_supplier_product(cart, meta, page_html, url, host)
     if not ld and og_type not in ("product", "og:product", "product.item") and meta_price is None:
         raise SupplierError("This page does not look like a single product (it may be a home or category "
                             "page). Open one product on the supplier's site and copy that page's link.")
@@ -341,6 +391,40 @@ def parse_product_page(page_html: str, url: str) -> SupplierProduct:
         image_urls=images[:8],
         sku=(_text(ld.get("sku")) or _text(ld.get("mpn")) or _first(meta, "product:retailer_item_id", "sku"))[:60],
         country_of_origin=origin_from_page(page_html) or _text(ld.get("countryOfOrigin")).title(),
+        supplier_name=supplier_name(host),
+        notes=notes,
+    )
+
+
+def _cart_form_supplier_product(cart: dict, meta: dict, page_html: str, url: str, host: str) -> SupplierProduct:
+    title = cart["name"] or _BULK_TITLE_TAIL.sub("", _first(meta, "og:title", "twitter:title"))
+    images, seen = [], set()
+    for link in (meta.get("og:image") or []) + ([cart["thumb"]] if cart["thumb"] else []):
+        s = urljoin(url, link.strip())
+        if s.startswith("https://") and s not in seen:
+            seen.add(s)
+            images.append(s)
+    for m in re.finditer(r'itemprop="image"\s+content="([^"]+)"', page_html):
+        s = urljoin(url, html.unescape(m.group(1)).strip())
+        if s.startswith("https://") and s not in seen:
+            seen.add(s)
+            images.append(s)
+    notes = [f"Cost is the supplier's price for {cart['moq']} piece(s): Rs {cart['before_gst']:.2f} "
+             f"+ {cart['gst']:g}% GST = Rs {cart['cost']:.2f}. Buying more lowers it."]
+    if cart["stock"] <= 0:
+        notes.append("The supplier shows no stock right now.")
+    return SupplierProduct(
+        url=url,
+        title=title[:300],
+        vendor="",
+        product_type="",
+        description=html_to_text(_first(meta, "og:description", "description", "twitter:description")),
+        price=cart["cost"],
+        compare_at_price=cart["mrp"],
+        available=cart["stock"] > 0,
+        image_urls=images[:8],
+        sku=(re.search(r"(sku[a-z]*\d+)/?$", urlparse(url).path, re.I) or [None, ""])[1].upper()[:60],
+        country_of_origin=origin_from_page(page_html),
         supplier_name=supplier_name(host),
         notes=notes,
     )
