@@ -124,7 +124,7 @@ public class AgentAutoPublishService {
         if (!(d.get("imageUrls") instanceof List<?> images) || images.isEmpty()) no.add("product photos");
 
         String name = text(d.get("name"));
-        if (name.toLowerCase(Locale.ROOT).matches(".*(deodap|baapstore).*")) no.add("a product name without the supplier's name");
+        if (namesSupplier(name, text(d.get("supplierName")), job.getSourceUrl())) no.add("a product name without the supplier's name");
 
         Long seller = parseLong(sellerId);
         if (seller == null) no.add("the store's seller account (AGENTS_PUBLISH_SELLER_ID)");
@@ -231,6 +231,16 @@ public class AgentAutoPublishService {
     }
 
     private static String text(Object o) { return o == null ? "" : String.valueOf(o).trim(); }
+
+    /** True if the product name carries the supplier's name or site name (e.g. "Factori Lunch Box"). */
+    static boolean namesSupplier(String name, String supplierName, String sourceUrl) {
+        String n = name == null ? "" : name.toLowerCase(Locale.ROOT);
+        if (n.matches(".*(deodap|baapstore).*")) return true;
+        for (String word : List.of(text(supplierName).toLowerCase(Locale.ROOT), SupplierLinks.siteWord(sourceUrl))) {
+            if (word.length() >= 4 && n.contains(word)) return true;
+        }
+        return false;
+    }
     private static boolean isBlank(String s) { return s == null || s.isBlank(); }
     private static Long parseLong(String s) {
         try { return isBlank(s) ? null : Long.valueOf(s.trim()); } catch (NumberFormatException e) { return null; }

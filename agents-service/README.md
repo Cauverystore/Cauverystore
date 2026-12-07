@@ -23,12 +23,15 @@ everything in Cauvery Admin.
 
 ## Listing Agent
 
-1. In Admin, go to **Agent Drafts**. Paste DeoDap or Baapstore product links and click
-   **Queue for the agent**.
+1. In Admin, go to **Agent Drafts**. Paste product-page links from any supplier's website (one
+   product per link, not a home or category page) and click **Queue for the agent**. Ad-tracking
+   tags such as `gclid` and `utm_*` are removed automatically.
 2. The agent runs on a schedule: 6:00, 12:00 and 18:00 India time, set in `railway.json`. Each
    run, it:
    - takes queued links one at a time,
-   - reads each product's live data from the supplier and skips anything out of stock,
+   - reads each product's live data from the supplier and skips anything out of stock
+     (Shopify shops through their product data address; any other site through the page's
+     schema.org Product data, or its Open Graph tags if there is none),
    - writes a fresh listing and suggests a category and HSN code,
    - sends the draft back to the store.
 3. The store checks each draft. The HSN code must be a real code and the category must exist.

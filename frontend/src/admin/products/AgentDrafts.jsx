@@ -61,7 +61,7 @@ export default function AgentDrafts() {
       const { added, skipped = [], refused = [] } = r.data;
       let text = `${added} link${added === 1 ? "" : "s"} queued. The Listing Agent will draft ${added === 1 ? "it" : "them"} on its next run.`;
       if (skipped.length) text += ` ${skipped.length} already queued or drafted, so skipped.`;
-      if (refused.length) text += ` ${refused.length} not accepted (only DeoDap and Baapstore product links).`;
+      if (refused.length) text += ` ${refused.length} not accepted (paste the link of one product's own page, not a home or category page).`;
       setMsg({ ok: true, text });
       setLinks("");
       setCost("");
@@ -87,7 +87,8 @@ export default function AgentDrafts() {
     <div style={{ maxWidth: 960, margin: "0 auto", padding: "1.5rem", boxSizing: "border-box" }}>
       <h1 style={{ fontSize: "1.4rem", fontWeight: 700, color: C.dark, margin: "0 0 0.25rem" }}>Agent Drafts</h1>
       <p style={{ color: C.grey, fontSize: "0.85rem", margin: "0 0 1rem" }}>
-        Paste supplier product links. The Listing Agent checks stock and price, writes the listing and sends it here.
+        Paste product links from any supplier's website. Open one product on the supplier's site and copy that page's
+        link (not the home page or a category page). The Listing Agent checks stock and price, writes the listing and sends it here.
         Nothing goes on sale until you open a draft, check it and press Create.
       </p>
 
@@ -98,7 +99,7 @@ export default function AgentDrafts() {
         <textarea
           value={links}
           onChange={(e) => setLinks(e.target.value)}
-          placeholder={"https://deodap.in/products/...\nhttps://baapstore.com/products/..."}
+          placeholder={"https://deodap.in/products/...\nhttps://any-supplier-site.com/product/..."}
           style={{ width: "100%", minHeight: 90, padding: "8px 12px", border: `1px solid ${C.line}`, borderRadius: 6, fontSize: "0.85rem", boxSizing: "border-box", fontFamily: "inherit" }}
         />
         <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap", marginTop: 8 }}>
@@ -118,6 +119,7 @@ export default function AgentDrafts() {
         </div>
         <div style={{ fontSize: "0.72rem", color: C.grey, marginTop: 6 }}>
           Price rule applied by the store: cost × 2, rounded up to end in 9. A cost typed here applies to every link in this batch.
+          If a supplier shows prices only after you log in, type your cost here.
         </div>
       </div>
 
@@ -164,6 +166,7 @@ function Row({ row, onOpen, onAct }) {
         )}
         <div style={{ flex: 1, minWidth: 220 }}>
           <div style={{ fontWeight: 700, color: C.dark, fontSize: "0.95rem" }}>{d.name || row.sourceUrl}</div>
+          {d.supplierName && <div style={{ fontSize: "0.75rem", color: C.grey }}>From {d.supplierName}</div>}
           <a href={row.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: "0.75rem", color: C.teal, wordBreak: "break-all" }}>
             {row.sourceUrl}
           </a>

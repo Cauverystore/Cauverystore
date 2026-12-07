@@ -72,7 +72,8 @@ def build_user_prompt(sp: supplier.SupplierProduct, categories: list[dict]) -> s
 
 def draft_one(job: dict, ai: AiClient, categories: list[dict]) -> dict:
     """Returns the draft to send, or raises supplier.SupplierError / AiError with a plain reason."""
-    sp = supplier.fetch(job["sourceUrl"])
+    # A cost the admin typed is used instead of the supplier's price, so a page without a price is fine then.
+    sp = supplier.fetch(job["sourceUrl"], need_price=not job.get("supplierCost"))
     if not sp.available:
         raise supplier.SupplierError("The supplier shows this product as out of stock, so it was not drafted.")
     d = ai.complete_json(SYSTEM_PROMPT, build_user_prompt(sp, categories))
@@ -91,6 +92,8 @@ def draft_one(job: dict, ai: AiClient, categories: list[dict]) -> dict:
     draft["supplierMrp"] = sp.compare_at_price
     draft["imageUrls"] = sp.image_urls
     draft["supplierSku"] = sp.sku
+    draft["supplierName"] = sp.supplier_name
+    draft["warnings"] = sp.notes + draft["warnings"]
     draft["model"] = ai.model
     if sp.country_of_origin:                       # stated on the supplier's own product page
         draft["countryOfOrigin"] = sp.country_of_origin
