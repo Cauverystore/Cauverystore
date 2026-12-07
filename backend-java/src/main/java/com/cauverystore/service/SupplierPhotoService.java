@@ -18,7 +18,8 @@ import java.util.*;
  *
  * The browser is not involved, so it works the same in every browser. Only the photo links the
  * agent stored on the product's own draft are fetched (never a link sent by the caller), only over
- * https from the supplier hosts, without following redirects, and at most 10 MB each. Each photo
+ * https from the supplier's own site (or a well-known image host), never from a private address,
+ * without following redirects, and at most 10 MB each. Each photo
  * then goes through the normal image pipeline, so the store keeps its own resized copies.
  */
 @Service
@@ -26,6 +27,9 @@ public class SupplierPhotoService {
 
     static final Set<String> PHOTO_HOSTS = Set.of("cdn.shopify.com", "deodap.in", "www.deodap.in",
             "baapstore.com", "www.baapstore.com");
+    /** Image hosts that many supplier sites keep their photos on. */
+    static final List<String> IMAGE_CDNS = List.of(".cloudfront.net", ".cloudinary.com", ".imagekit.io",
+            ".amazonaws.com", ".googleusercontent.com", ".wp.com", ".shopifycdn.net", ".akamaized.net", ".bunny.net", ".b-cdn.net");
     static final Map<String, String> TYPES = Map.of("image/jpeg", "jpg", "image/png", "png", "image/webp", "webp");
     static final int MAX_PHOTOS = 5;
     static final int MAX_BYTES = 10 * 1024 * 1024;
@@ -58,7 +62,8 @@ public class SupplierPhotoService {
         try {
             Map<String, Object> d = JSON.readValue(j.getDraftJson(), Map.class);
             if (!(d.get("imageUrls") instanceof List<?> l)) return List.of();
-            return coverLast(l.stream().map(String::valueOf).filter(SupplierPhotoService::allowed).distinct().toList());
+            String source = j.getSourceUrl();
+            return coverLast(l.stream().map(String::valueOf).filter(link -> allowed(link, source)).distinct().toList());
         } catch (Exception e) {
             return List.of();
         }
@@ -78,13 +83,33 @@ public class SupplierPhotoService {
     }
 
     static boolean allowed(String link) {
+        return allowed(link, null);
+    }
+
+    /**
+     * A photo link may be fetched if it is https on the normal port, and its host is one of the
+     * original supplier hosts, part of the same website as the product link it came from
+     * (retailing.factori.com -> cdn.factori.com), or a well-known image host.
+     */
+    static boolean allowed(String link, String sourceUrl) {
+        String host = safeHost(link);
+        if (host == null) return false;
+        if (PHOTO_HOSTS.contains(host)) return true;
+        for (String cdn : IMAGE_CDNS) if (host.endsWith(cdn)) return true;
+        String sourceHost = sourceUrl == null ? null : safeHost(sourceUrl);
+        return sourceHost != null && SupplierLinks.baseDomain(host).equals(SupplierLinks.baseDomain(sourceHost));
+    }
+
+    /** The host of a safe https link (public name, no user, normal port), or null. */
+    private static String safeHost(String link) {
         try {
             URI u = URI.create(link);
-            return "https".equalsIgnoreCase(u.getScheme()) && u.getHost() != null
-                    && PHOTO_HOSTS.contains(u.getHost().toLowerCase(Locale.ROOT)) && u.getUserInfo() == null
-                    && (u.getPort() == -1 || u.getPort() == 443);
+            String host = u.getHost() == null ? null : u.getHost().toLowerCase(Locale.ROOT);
+            boolean ok = "https".equalsIgnoreCase(u.getScheme()) && SupplierLinks.isPublicName(host)
+                    && u.getRawUserInfo() == null && (u.getPort() == -1 || u.getPort() == 443);
+            return ok ? host : null;
         } catch (Exception e) {
-            return false;
+            return null;
         }
     }
 
@@ -114,7 +139,11 @@ public class SupplierPhotoService {
     record Photo(byte[] bytes, String type) {}
 
     Photo download(String link) throws Exception {
-        if (!allowed(link)) throw new IllegalArgumentException("not a supplier photo link");
+        String host = safeHost(link);
+        if (host == null) throw new IllegalArgumentException("not a supplier photo link");
+        if (!PHOTO_HOSTS.contains(host) && !SupplierLinks.resolvesPublic(host)) {
+            throw new IllegalArgumentException("the photo's website is not a public address");
+        }
         HttpRequest req = HttpRequest.newBuilder(URI.create(link)).timeout(Duration.ofSeconds(20))
                 .header("User-Agent", "Mozilla/5.0 (compatible; CauveryStore/1.0)").GET().build();
         HttpResponse<InputStream> res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());

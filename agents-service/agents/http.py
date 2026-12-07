@@ -6,10 +6,11 @@ import urllib.request
 
 
 class HttpError(Exception):
-    def __init__(self, status: int, body: str):
+    def __init__(self, status: int, body: str, location: str = ""):
         super().__init__(f"HTTP {status}: {body[:300]}")
         self.status = status
         self.body = body
+        self.location = location or ""   # where a redirect points to (not followed automatically)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -44,4 +45,4 @@ def request_text(url: str, timeout: int = 30, max_bytes: int = 3_000_000) -> str
         with _opener.open(req, timeout=timeout) as res:
             return res.read(max_bytes).decode("utf-8", errors="replace")
     except urllib.error.HTTPError as e:
-        raise HttpError(e.code, "") from None
+        raise HttpError(e.code, "", (e.headers or {}).get("Location") or "") from None

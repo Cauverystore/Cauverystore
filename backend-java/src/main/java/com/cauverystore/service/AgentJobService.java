@@ -22,7 +22,6 @@ public class AgentJobService {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final List<String> OPEN = List.of(AgentJob.QUEUED, AgentJob.WORKING, AgentJob.READY);
-    private static final Set<String> SUPPLIER_HOSTS = Set.of("deodap.in", "www.deodap.in", "baapstore.com", "www.baapstore.com");
     private static final List<String> UOMS = List.of("NOS", "PCS", "SET", "PACK", "PAIR", "BOX", "KG", "G", "ML", "L");
     private static final int MAX_ATTEMPTS = 3;
 
@@ -62,7 +61,8 @@ public class AgentJobService {
             added++;
         }
         if (added + skipped.size() + refused.size() > 0 && added == 0 && skipped.isEmpty()) {
-            throw new BadRequest("Only DeoDap and Baapstore single-product links can be queued (they contain /products/).");
+            throw new BadRequest("Paste the link of one product's own page from the supplier's website "
+                    + "(not the home page or a category page). Any supplier works.");
         }
         return Map.of("added", added, "skipped", skipped, "refused", refused);
     }
@@ -229,6 +229,7 @@ public class AgentJobService {
 
         // The supplier's own item code, so the product can be matched to the supplier's stock later.
         d.put("sku", clip(str(body.get("supplierSku")).replaceAll("[^A-Za-z0-9_./-]", ""), 60));
+        d.put("supplierName", clip(str(body.get("supplierName")), 60));
 
         Object images = body.get("imageUrls");
         if (images instanceof List<?> list) {
@@ -260,19 +261,9 @@ public class AgentJobService {
         return rem == 9 ? p : p + (9 - rem);
     }
 
-    /** Accepts only https links to one product on a known supplier site; returns a clean form. */
+    /** A clean link to one supplier product page (any supplier site), or null if it cannot be queued. */
     static String normaliseLink(String link) {
-        try {
-            java.net.URI u = java.net.URI.create(link);
-            String host = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.ROOT);
-            if (!"https".equalsIgnoreCase(u.getScheme()) || !SUPPLIER_HOSTS.contains(host)) return null;
-            java.util.regex.Matcher m = java.util.regex.Pattern
-                    .compile("/products/([A-Za-z0-9\\-_%.]+?)(?:\\.js|\\.json)?/?$").matcher(u.getPath() == null ? "" : u.getPath());
-            if (!m.find()) return null;
-            return "https://" + host.replaceFirst("^www\\.", "") + "/products/" + m.group(1);
-        } catch (Exception e) {
-            return null;
-        }
+        return SupplierLinks.normalise(link);
     }
 
     private AgentJob find(Long id) {

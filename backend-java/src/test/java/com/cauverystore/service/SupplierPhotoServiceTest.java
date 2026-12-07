@@ -24,6 +24,18 @@ class SupplierPhotoServiceTest {
     }
 
     @Test
+    void photosFromTheSuppliersOwnSiteAreAllowed() {
+        String source = "https://retailing.factori.com/product/lunch-box";
+        assertTrue(SupplierPhotoService.allowed("https://cdn.factori.com/img/a.jpg", source));
+        assertTrue(SupplierPhotoService.allowed("https://retailing.factori.com/img/a.jpg", source));
+        assertTrue(SupplierPhotoService.allowed("https://d111.cloudfront.net/a.jpg", source));
+        assertFalse(SupplierPhotoService.allowed("https://evil.example/a.jpg", source));
+        assertFalse(SupplierPhotoService.allowed("https://factori.com.evil.example/a.jpg", source));
+        assertFalse(SupplierPhotoService.allowed("https://10.0.0.5/a.jpg", source));
+        assertFalse(SupplierPhotoService.allowed("https://cdn.factori.com:8443/a.jpg", source));
+    }
+
+    @Test
     void readsAtMostFivePhotoLinksFromTheDraft() {
         AgentJob j = new AgentJob();
         j.setDraftJson("{\"imageUrls\":[\"https://cdn.shopify.com/1.jpg\",\"https://evil.example/x.jpg\","
