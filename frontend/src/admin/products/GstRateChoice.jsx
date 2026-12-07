@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import api from "../../api/axios";
 
 /**
@@ -18,10 +18,22 @@ import api from "../../api/axios";
 const GstRateChoice = ({ hsnCode, unitPrice, prePackaged, value, onChange, productStatus }) => {
   const [options, setOptions] = useState([]);
   const [loading, setLoading] = useState(false);
+  // The latest answer and callback, read when new options arrive (not dependencies, so the
+  // lookup is not repeated every time the answer changes).
+  const latest = useRef({ value, onChange });
+  latest.current = { value, onChange };
+
+  // A rate line belongs to one HSN code. When the code changes, an answer given for the old
+  // code no longer applies - keeping it makes the server refuse the product ("GST rate line
+  // N is published against HSN X"). So it is cleared once the new code's options are known.
+  const dropStaleAnswer = (opts) => {
+    const { value: v, onChange: change } = latest.current;
+    if (v != null && !opts.some((o) => o.rateId === v)) change(undefined);
+  };
 
   useEffect(() => {
     let cancelled = false;
-    if (!hsnCode) { setOptions([]); return; }
+    if (!hsnCode) { setOptions([]); dropStaleAnswer([]); return; }
     setLoading(true);
     api.get("/api/hsn/rate-options", {
       params: {
@@ -30,7 +42,12 @@ const GstRateChoice = ({ hsnCode, unitPrice, prePackaged, value, onChange, produ
         ...(prePackaged === undefined ? {} : { prePackaged }),
       },
     })
-      .then((r) => { if (!cancelled) setOptions(r.data || []); })
+      .then((r) => {
+        if (cancelled) return;
+        const opts = r.data || [];
+        setOptions(opts);
+        dropStaleAnswer(opts);
+      })
       .catch(() => { if (!cancelled) setOptions([]); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
