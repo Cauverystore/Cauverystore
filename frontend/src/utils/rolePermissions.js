@@ -80,3 +80,23 @@ export function canAccessModule(role, module) {
 export function getMenuByRole(role) {
   return allMenuItems.filter(item => canAccessModule(role, item.module));
 }
+
+/** Roles of the signed-in user, read from what login stored ("roles" list, else the single "role"). */
+export function storedRoles() {
+  const single = localStorage.getItem('role') || '';
+  try {
+    const parsed = JSON.parse(localStorage.getItem('roles') || '[]');
+    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+  } catch { /* fall through */ }
+  return single ? [single] : [];
+}
+
+/** Whether this user has a cart (the server allows CUSTOMER and SUPER_ADMIN). */
+export function hasCart(roles = storedRoles()) {
+  return roles.length === 0 || roles.some((r) => r === 'CUSTOMER' || r === 'SUPER_ADMIN');
+}
+
+/** Whether this user has a wishlist (the server allows CUSTOMER only). */
+export function hasWishlist(roles = storedRoles()) {
+  return roles.length === 0 || roles.includes('CUSTOMER');
+}
