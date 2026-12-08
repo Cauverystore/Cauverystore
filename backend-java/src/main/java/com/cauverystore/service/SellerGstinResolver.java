@@ -8,7 +8,9 @@ import com.cauverystore.repository.SellerRegistrationRepository;
 import com.cauverystore.repository.UserRepository;
 import com.cauverystore.util.GstComplianceUtil;
 
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Whose GSTIN a sale goes out under.
@@ -19,10 +21,37 @@ import java.util.Optional;
  * in Admin → GST Compliance, the one with no seller attached) is used. Without that last step
  * every product the store lists itself is blocked at checkout and gets no tax invoice.
  *
- * A seller is never given the store's GSTIN: a sale by an unregistered seller must stay without
- * one rather than be invoiced under someone else's registration.
+ * The store's own seller accounts (erpnext.store-seller-ids, e.g. "Cauvery Retail Store") are the
+ * store too: the owner lists the store's goods from a normal seller login, and without this the
+ * store's GSTIN would never reach them and every one of its products would be refused at checkout.
+ *
+ * Any other seller is never given the store's GSTIN: a sale by an unregistered seller must stay
+ * without one rather than be invoiced under someone else's registration.
  */
 public class SellerGstinResolver {
+
+    /** Seller accounts that are the store's own business; set once at startup by StoreSellerIdsConfig. */
+    private static volatile Set<Long> storeSellerIds = Set.of();
+
+    public static void setStoreSellerIds(Set<Long> ids) {
+        storeSellerIds = ids == null ? Set.of() : Set.copyOf(ids);
+    }
+
+    /** Parses "46, 52" into ids; a bad entry is skipped and the rest still count. */
+    public static Set<Long> parseIds(String ids) {
+        Set<Long> parsed = new HashSet<>();
+        if (ids == null) return parsed;
+        for (String part : ids.split(",")) {
+            String t = part.trim();
+            if (t.isEmpty()) continue;
+            try {
+                parsed.add(Long.parseLong(t));
+            } catch (NumberFormatException ignored) {
+                // skipped
+            }
+        }
+        return parsed;
+    }
 
     private final GstConfigurationRepository configRepo;
     private final SellerRegistrationRepository sellerRegRepo;
@@ -65,12 +94,13 @@ public class SellerGstinResolver {
                 .findFirst();
     }
 
-    /** True when this seller is the store itself (a product listed by ADMIN / SUPER_ADMIN). */
+    /** True when this seller is the store itself: ADMIN / SUPER_ADMIN or one of the store's own seller accounts. */
     public boolean isStore(Long sellerId) {
         return sellerId != null && isStoreStaff(sellerId);
     }
 
     private boolean isStoreStaff(Long userId) {
+        if (storeSellerIds.contains(userId)) return true;
         if (userRepo == null) return false;
         return userRepo.findById(userId)
                 .map(u -> u.getRole() == Role.ADMIN || u.getRole() == Role.SUPER_ADMIN)

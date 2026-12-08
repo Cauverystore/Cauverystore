@@ -7,6 +7,7 @@ import com.cauverystore.entities.User;
 import com.cauverystore.repository.GstConfigurationRepository;
 import com.cauverystore.repository.SellerRegistrationRepository;
 import com.cauverystore.repository.UserRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,6 +18,7 @@ import org.mockito.quality.Strictness;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -43,6 +45,28 @@ class SellerGstinResolverTest {
         when(configRepo.findBySellerId(anyLong())).thenReturn(Optional.empty());
         when(sellerRegRepo.findByUserId(anyLong())).thenReturn(Optional.empty());
         when(configRepo.findByIsActiveTrue()).thenReturn(List.of());
+    }
+
+    @AfterEach
+    void clearStoreSellers() {
+        SellerGstinResolver.setStoreSellerIds(Set.of());
+    }
+
+    @Test
+    void storesOwnSellerAccountGetsTheStoreGstin() {
+        SellerGstinResolver.setStoreSellerIds(SellerGstinResolver.parseIds("46, x"));
+        SellerRegistration reg = new SellerRegistration();
+        reg.setGstin("33ABCDE1234F1Z5"); // the sample number, fails its check digit
+        when(sellerRegRepo.findByUserId(46L)).thenReturn(Optional.of(reg));
+        storeRegistration(STORE_GSTIN);
+        user(46L, Role.SELLER);
+        user(47L, Role.SELLER);
+
+        assertEquals(Optional.of(STORE_GSTIN), resolver.gstinOf(46L));
+        assertTrue(resolver.isStore(46L));
+        assertTrue(resolver.storeConfigFor(46L).isPresent());
+        assertEquals(Optional.empty(), resolver.gstinOf(47L));
+        assertFalse(resolver.isStore(47L));
     }
 
     private void user(long id, Role role) {
