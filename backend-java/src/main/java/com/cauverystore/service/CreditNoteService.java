@@ -486,8 +486,10 @@ public class CreditNoteService {
      * produced.
      */
     public Map<String, Object> getGstr3bData(Long sellerId, LocalDate startDate, LocalDate endDate) {
-        String sellerGstin = configRepo.findBySellerId(sellerId).map(GstConfiguration::getGstin)
-                .orElseGet(() -> sellerRegRepo.findByUserId(sellerId).map(SellerRegistration::getGstin).orElse(""));
+        String sellerGstin = new SellerGstinResolver(configRepo, sellerRegRepo, userRepo).gstinOf(sellerId)
+                // the GSTIN invoices are issued under (store accounts use the store's); else as typed
+                .orElseGet(() -> configRepo.findBySellerId(sellerId).map(GstConfiguration::getGstin)
+                .orElseGet(() -> sellerRegRepo.findByUserId(sellerId).map(SellerRegistration::getGstin).orElse("")));
         LocalDate start = startDate != null ? startDate : LocalDate.now().withDayOfMonth(1);
         LocalDate end = endDate != null ? endDate : LocalDate.now();
 
@@ -702,6 +704,15 @@ public class CreditNoteService {
         Long sellerId = order.getSellerId();
         if (sellerId == null && inv != null) sellerId = inv.getSellerId();
         cn.setSellerId(sellerId);
+        // A credit note adjusts the original invoice, so it must name the same supplier the
+        // invoice did. Re-reading the seller's records could give a different GSTIN (the store's
+        // own seller account still holds a sample number on its registration).
+        if (inv != null && inv.getSellerGstin() != null && !inv.getSellerGstin().isBlank()) {
+            cn.setSellerGstin(inv.getSellerGstin());
+            cn.setSellerLegalName(inv.getSellerLegalName() != null ? inv.getSellerLegalName() : "Cauvery Store");
+            cn.setSellerAddress(inv.getSellerAddress() != null ? inv.getSellerAddress() : "");
+            return;
+        }
         GstConfiguration config = sellerId != null ? configRepo.findBySellerId(sellerId).orElse(null) : null;
         String gstin = null;
         String legalName = null;

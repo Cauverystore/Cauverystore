@@ -330,8 +330,10 @@ public class ComplianceService {
     // ------------------------------------------------------------------
 
     public String resolveGstin(Long sellerId) {
-        return configRepo.findBySellerId(sellerId).map(GstConfiguration::getGstin)
-                .orElseGet(() -> sellerRegRepo.findByUserId(sellerId).map(SellerRegistration::getGstin).orElse(""));
+        return new SellerGstinResolver(configRepo, sellerRegRepo, null).gstinOf(sellerId)
+                // the GSTIN invoices are issued under (store accounts use the store's); else as typed
+                .orElseGet(() -> configRepo.findBySellerId(sellerId).map(GstConfiguration::getGstin)
+                .orElseGet(() -> sellerRegRepo.findByUserId(sellerId).map(SellerRegistration::getGstin).orElse("")));
     }
 
     /** The s.52 TCS rate in force today (see master-data/statutory_rates.json). */
