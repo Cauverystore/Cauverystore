@@ -1188,8 +1188,10 @@ public class GstInvoiceService {
     private static boolean blank(String s) { return s == null || s.isBlank(); }
 
     public Map<String, Object> getGstSummary(Long sellerId, LocalDate startDate, LocalDate endDate) {
-        String sellerGstin = configRepo.findBySellerId(sellerId).map(GstConfiguration::getGstin)
-                .orElseGet(() -> sellerRegRepo.findByUserId(sellerId).map(SellerRegistration::getGstin).orElse(""));
+        String sellerGstin = new SellerGstinResolver(configRepo, sellerRegRepo, userRepo).gstinOf(sellerId)
+                // the GSTIN invoices are issued under (store accounts use the store's); else as typed
+                .orElseGet(() -> configRepo.findBySellerId(sellerId).map(GstConfiguration::getGstin)
+                .orElseGet(() -> sellerRegRepo.findByUserId(sellerId).map(SellerRegistration::getGstin).orElse("")));
         List<GstInvoice> invoices = invoiceRepo.findBySellerGstinAndInvoiceDateBetween(
                 sellerGstin,
                 startDate != null ? startDate : LocalDate.now().withDayOfMonth(1),
@@ -1235,8 +1237,10 @@ public class GstInvoiceService {
     public Map<String, List<Map<String, Object>>> getGstr1ForFiling(Long sellerId,
                                                                    LocalDate startDate,
                                                                    LocalDate endDate) {
-        String sellerGstin = configRepo.findBySellerId(sellerId).map(GstConfiguration::getGstin)
-                .orElseGet(() -> sellerRegRepo.findByUserId(sellerId).map(SellerRegistration::getGstin).orElse(""));
+        String sellerGstin = new SellerGstinResolver(configRepo, sellerRegRepo, userRepo).gstinOf(sellerId)
+                // the GSTIN invoices are issued under (store accounts use the store's); else as typed
+                .orElseGet(() -> configRepo.findBySellerId(sellerId).map(GstConfiguration::getGstin)
+                .orElseGet(() -> sellerRegRepo.findByUserId(sellerId).map(SellerRegistration::getGstin).orElse("")));
         FilingDocuments docs = filingDocuments(sellerId, startDate, endDate);
         LocalDate from = docs.from();
         List<GstInvoice> invoices = docs.invoices();
@@ -1274,8 +1278,10 @@ public class GstInvoiceService {
 
     /** Defaults to the current month to date when no dates are given. */
     public FilingDocuments filingDocuments(Long sellerId, LocalDate startDate, LocalDate endDate) {
-        String sellerGstin = configRepo.findBySellerId(sellerId).map(GstConfiguration::getGstin)
-                .orElseGet(() -> sellerRegRepo.findByUserId(sellerId).map(SellerRegistration::getGstin).orElse(""));
+        String sellerGstin = new SellerGstinResolver(configRepo, sellerRegRepo, userRepo).gstinOf(sellerId)
+                // the GSTIN invoices are issued under (store accounts use the store's); else as typed
+                .orElseGet(() -> configRepo.findBySellerId(sellerId).map(GstConfiguration::getGstin)
+                .orElseGet(() -> sellerRegRepo.findByUserId(sellerId).map(SellerRegistration::getGstin).orElse("")));
         LocalDate from = startDate != null ? startDate : LocalDate.now().withDayOfMonth(1);
         LocalDate to = endDate != null ? endDate : LocalDate.now();
         return new FilingDocuments(from, to,
@@ -1357,8 +1363,10 @@ public class GstInvoiceService {
     }
 
     private List<GstInvoice> invoicesForPeriod(Long sellerId, LocalDate startDate, LocalDate endDate) {
-        String sellerGstin = configRepo.findBySellerId(sellerId).map(GstConfiguration::getGstin)
-                .orElseGet(() -> sellerRegRepo.findByUserId(sellerId).map(SellerRegistration::getGstin).orElse(""));
+        String sellerGstin = new SellerGstinResolver(configRepo, sellerRegRepo, userRepo).gstinOf(sellerId)
+                // the GSTIN invoices are issued under (store accounts use the store's); else as typed
+                .orElseGet(() -> configRepo.findBySellerId(sellerId).map(GstConfiguration::getGstin)
+                .orElseGet(() -> sellerRegRepo.findByUserId(sellerId).map(SellerRegistration::getGstin).orElse("")));
         return invoiceRepo.findBySellerGstinAndInvoiceDateBetween(
                 sellerGstin,
                 startDate != null ? startDate : LocalDate.now().withDayOfMonth(1),
@@ -1414,8 +1422,10 @@ public class GstInvoiceService {
      * 6C = Nil-rated / exempt / non-GST supplies.
      */
     public Map<String, Object> getGstr1Segregated(Long sellerId, LocalDate startDate, LocalDate endDate) {
-        String sellerGstin = configRepo.findBySellerId(sellerId).map(GstConfiguration::getGstin)
-                .orElseGet(() -> sellerRegRepo.findByUserId(sellerId).map(SellerRegistration::getGstin).orElse(""));
+        String sellerGstin = new SellerGstinResolver(configRepo, sellerRegRepo, userRepo).gstinOf(sellerId)
+                // the GSTIN invoices are issued under (store accounts use the store's); else as typed
+                .orElseGet(() -> configRepo.findBySellerId(sellerId).map(GstConfiguration::getGstin)
+                .orElseGet(() -> sellerRegRepo.findByUserId(sellerId).map(SellerRegistration::getGstin).orElse("")));
         LocalDate from = startDate != null ? startDate : LocalDate.now().withDayOfMonth(1);
         LocalDate to = endDate != null ? endDate : LocalDate.now();
         List<GstInvoice> invoices = invoiceRepo.findBySellerGstinAndInvoiceDateBetween(sellerGstin, from, to);

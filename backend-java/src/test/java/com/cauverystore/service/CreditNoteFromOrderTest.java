@@ -188,4 +188,41 @@ class CreditNoteFromOrderTest {
         assertEquals(270.0, it.getCgstAmount(), 0.001);
         assertEquals(3540.0, cn.getTotalAmount(), 0.001);
     }
+
+    @Test
+    void creditNoteNamesTheSameSupplierAsTheInvoice() {
+        // The store's seller account still holds a sample GSTIN on its registration; the
+        // invoice went out under the store's real one, and the credit note must match it.
+        order.setSellerId(46L);
+        order.setItems(List.of(line(1000.0, 1)));
+        order.setPricesIncludeTax(true);
+        order.setTotalAmount(1000.0);
+        com.cauverystore.entities.SellerRegistration reg = new com.cauverystore.entities.SellerRegistration();
+        reg.setGstin("33ABCDE1234F1Z5");
+        when(sellerRegRepo.findByUserId(46L)).thenReturn(Optional.of(reg));
+        com.cauverystore.entities.GstInvoice inv = new com.cauverystore.entities.GstInvoice();
+        inv.setId(11L);
+        inv.setOrderId(7L);
+        inv.setSellerId(46L);
+        inv.setSellerGstin("33ABCDE1234F1Z7");
+        inv.setSellerLegalName("Cauvery Store");
+        inv.setSellerAddress("Coimbatore");
+        inv.setTaxableAmount(952.38);
+        inv.setCgstAmount(23.81);
+        inv.setSgstAmount(23.81);
+        inv.setIgstAmount(0.0);
+        inv.setTcsAmount(0.0);
+        inv.setTotalAmount(1000.0);
+        inv.setIsInterState(false);
+        inv.setBuyerGstin("URP");
+        inv.setInvoiceNumber("CS12612/00001");
+        inv.setInvoiceDate(java.time.LocalDate.now());
+        when(invoiceRepo.findByOrderId(7L)).thenReturn(Optional.of(inv));
+
+        CreditNote cn = fullNote();
+
+        assertEquals("33ABCDE1234F1Z7", cn.getSellerGstin());
+        assertEquals("Cauvery Store", cn.getSellerLegalName());
+        assertEquals("Coimbatore", cn.getSellerAddress());
+    }
 }
