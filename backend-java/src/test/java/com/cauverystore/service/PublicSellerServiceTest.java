@@ -29,7 +29,9 @@ class PublicSellerServiceTest {
     private final SellerRegistrationRepository regRepo = mock(SellerRegistrationRepository.class);
     private final SellerStoreRepository storeRepo = mock(SellerStoreRepository.class);
     private final SellerLicenceService licenceService = mock(SellerLicenceService.class);
-    private final PublicSellerService service = new PublicSellerService(productRepo, regRepo, storeRepo, licenceService);
+    private final PublicSellerService service = new PublicSellerService(productRepo, regRepo, storeRepo, licenceService,
+            mock(com.cauverystore.repository.GstConfigurationRepository.class),
+            mock(com.cauverystore.repository.UserRepository.class));
 
     private void productSoldBy(Long sellerId) {
         Product p = new Product();
@@ -121,5 +123,15 @@ class PublicSellerServiceTest {
         when(productRepo.findById(1L)).thenReturn(Optional.empty());
 
         assertTrue(service.sellerOfProduct(1L).isEmpty());
+    }
+
+    @Test
+    void neverShowsAGstinThatFailsItsCheckDigit() {
+        productSoldBy(7L);
+        SellerRegistration reg = registration("APPROVED");
+        reg.setGstin("33ABCDE1234F1Z5"); // the sample number
+        when(storeRepo.findBySellerId(7L)).thenReturn(Optional.empty());
+
+        assertFalse(service.sellerOfProduct(1L).containsKey("gstin"));
     }
 }

@@ -3,9 +3,11 @@ package com.cauverystore.service;
 import com.cauverystore.entities.Product;
 import com.cauverystore.entities.SellerRegistration;
 import com.cauverystore.entities.SellerStore;
+import com.cauverystore.repository.GstConfigurationRepository;
 import com.cauverystore.repository.ProductRepository;
 import com.cauverystore.repository.SellerRegistrationRepository;
 import com.cauverystore.repository.SellerStoreRepository;
+import com.cauverystore.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,15 +49,19 @@ public class PublicSellerService {
     private final SellerRegistrationRepository sellerRegRepo;
     private final SellerStoreRepository storeRepo;
     private final SellerLicenceService licenceService;
+    private final SellerGstinResolver gstinResolver;
 
     public PublicSellerService(ProductRepository productRepo,
                                SellerRegistrationRepository sellerRegRepo,
                                SellerStoreRepository storeRepo,
-                               SellerLicenceService licenceService) {
+                               SellerLicenceService licenceService,
+                               GstConfigurationRepository gstConfigRepo,
+                               UserRepository userRepo) {
         this.productRepo = productRepo;
         this.sellerRegRepo = sellerRegRepo;
         this.storeRepo = storeRepo;
         this.licenceService = licenceService;
+        this.gstinResolver = new SellerGstinResolver(gstConfigRepo, sellerRegRepo, userRepo);
     }
 
     /** The seller of a product, or an empty map when there is no approved seller to name. */
@@ -80,7 +86,10 @@ public class PublicSellerService {
         seller.put("name", name.trim());
         if (reg.getCity() != null && !reg.getCity().isBlank()) seller.put("city", reg.getCity().trim());
         if (reg.getState() != null && !reg.getState().isBlank()) seller.put("state", reg.getState().trim());
-        if (reg.getGstin() != null && !reg.getGstin().isBlank()) seller.put("gstin", reg.getGstin().trim());
+        // The GSTIN the sale is actually invoiced under, not whatever was typed on the
+        // registration: a made-up or mistyped number is never shown, and the store's own seller
+        // accounts show the store's registration, which is what their invoices carry.
+        gstinResolver.gstinOf(sellerId).ifPresent(g -> seller.put("gstin", g));
         List<Map<String, Object>> licences = licenceService.publicFor(sellerId);
         if (!licences.isEmpty()) seller.put("licences", licences);
         return seller;
