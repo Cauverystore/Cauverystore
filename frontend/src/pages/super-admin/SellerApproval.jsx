@@ -56,6 +56,60 @@ const BankNumber = ({ reg }) => {
   );
 };
 
+const ADDRESS_FIELDS = [
+  { key: "businessAddress", label: "Street address (door number, street, area)", wide: true },
+  { key: "city", label: "City" },
+  { key: "state", label: "State" },
+  { key: "pincode", label: "Pincode", inputMode: "numeric" },
+  { key: "businessPhone", label: "Business phone", inputMode: "tel" },
+];
+
+// The seller's own form closes after approval, so corrections to the address are made here.
+const AddressEditor = ({ reg, onSaved }) => {
+  const [form, setForm] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const open = () => { setError(""); setForm(Object.fromEntries(ADDRESS_FIELDS.map((f) => [f.key, reg[f.key] || ""]))); };
+  const save = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await api.put(`/api/seller-registration/admin/registrations/${reg.id}/address`, form);
+      setForm(null);
+      onSaved();
+    } catch (err) {
+      setError(err.response?.data?.error || "Could not save the address");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!form) {
+    return <button type="button" className="admin-btn admin-btn-sm admin-btn-outline" onClick={open} style={{ marginBottom: "1.25rem" }}>Edit address</button>;
+  }
+  return (
+    <form onSubmit={save} style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: "1rem", marginBottom: "1.25rem", background: "#fff" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "0.75rem" }}>
+        {ADDRESS_FIELDS.map((f) => (
+          <label key={f.key} style={{ fontSize: "0.85rem", fontWeight: 600, gridColumn: f.wide ? "1 / -1" : undefined }}>
+            {f.label}
+            <input value={form[f.key]} inputMode={f.inputMode} required onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
+              style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 4, padding: "0.5rem 0.7rem", border: "1px solid #d1d5db", borderRadius: 8, fontWeight: 400 }} />
+          </label>
+        ))}
+      </div>
+      <p style={{ fontSize: "0.8rem", color: "#6b7280", margin: "0.75rem 0" }}>This prints as the return address on parcel labels, so it must be correct.</p>
+      {error && <p role="alert" style={{ color: "#b91c1c", fontSize: "0.85rem", margin: "0 0 0.75rem" }}>{error}</p>}
+      <div style={{ display: "flex", gap: "0.5rem" }}>
+        <button type="submit" className="admin-btn admin-btn-sm admin-btn-success" disabled={saving}>{saving ? "Saving..." : "Save address"}</button>
+        <button type="button" className="admin-btn admin-btn-sm admin-btn-outline" onClick={() => setForm(null)} disabled={saving}>Cancel</button>
+      </div>
+    </form>
+  );
+};
+
 // Licence numbers the seller entered; shoppers see them once checked here.
 const LicenceReview = ({ sellerId }) => {
   const [licences, setLicences] = useState([]);
@@ -322,7 +376,7 @@ const SellerApproval = () => {
         <div className="admin-table-wrapper" style={{ marginBottom: '1.25rem' }}>
           <table className="admin-table">
             <tbody>
-              {[['Business Type', reg.businessType], ['GSTIN', reg.gstin], ['GSTIN Legal Name', reg.gstinLegalName], ['PAN', reg.panNumber], ['Account Holder', reg.bankAccountName], ['Account No.', <BankNumber key="bank" reg={reg} />], ['Bank / IFSC', reg.bankIfsc ? `${reg.bankName} / ${reg.bankIfsc}` : '—'], ['Address', reg.businessAddress ? `${reg.businessAddress}, ${reg.city || ''} ${reg.state || ''} ${reg.pincode || ''}`.replace(/,\s*,/g, ',') : '—']].map(([k, v]) => (
+              {[['Business Type', reg.businessType], ['GSTIN', reg.gstin], ['GSTIN Legal Name', reg.gstinLegalName], ['PAN', reg.panNumber], ['Account Holder', reg.bankAccountName], ['Account No.', <BankNumber key="bank" reg={reg} />], ['Bank / IFSC', reg.bankIfsc ? `${reg.bankName} / ${reg.bankIfsc}` : '—'], ['Business phone', reg.businessPhone], ['Address', reg.businessAddress ? `${reg.businessAddress}, ${reg.city || ''} ${reg.state || ''} ${reg.pincode || ''}`.replace(/,\s*,/g, ',') : '—']].map(([k, v]) => (
                 <tr key={k}>
                   <td style={{ width: '180px', color: '#6b7280', fontSize: '0.85rem' }}>{k}</td>
                   <td style={{ fontWeight: 500 }}>{v || '—'}</td>
@@ -331,6 +385,8 @@ const SellerApproval = () => {
             </tbody>
           </table>
         </div>
+
+        <AddressEditor key={`addr-${reg.id}`} reg={reg} onSaved={() => { showToast("Address updated", "success"); openDetail(regId); }} />
 
         <h2 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '0.75rem' }}>Licences</h2>
         <LicenceReview sellerId={detail?.sellerId} />

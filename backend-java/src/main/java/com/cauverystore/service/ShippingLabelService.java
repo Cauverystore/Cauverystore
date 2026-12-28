@@ -116,7 +116,7 @@ public class ShippingLabelService {
         fromCell.addElement(p("RETURN ADDRESS", bold9));
         if (seller != null) {
             fromCell.addElement(p(safe(seller.getBusinessName()), normal9));
-            fromCell.addElement(p(safe(seller.getBusinessAddress()), small8));
+            fromCell.addElement(p(returnAddress(seller), small8));
             fromCell.addElement(p("Ph: " + safe(seller.getBusinessPhone()), small8));
         } else {
             fromCell.addElement(p("Cauvery Store Fulfillment Center", normal9));
@@ -325,5 +325,17 @@ public class ShippingLabelService {
 
     private String safe(String s) {
         return s != null ? s : "-";
+    }
+
+    /** Street, city, state and pincode. Skips a part the street line already contains. */
+    static String returnAddress(SellerRegistration seller) {
+        StringBuilder out = new StringBuilder(seller.getBusinessAddress() == null ? "" : seller.getBusinessAddress().trim());
+        for (String part : new String[]{seller.getCity(), seller.getState(), seller.getPincode()}) {
+            if (part == null || part.isBlank()
+                    || out.toString().toLowerCase().contains(part.trim().toLowerCase())) continue;
+            if (out.length() > 0) out.append(", ");
+            out.append(part.trim());
+        }
+        return out.toString();
     }
 }

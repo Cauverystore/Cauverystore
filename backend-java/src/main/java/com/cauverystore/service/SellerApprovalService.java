@@ -381,6 +381,52 @@ public class SellerApprovalService {
         return map;
     }
 
+    /**
+     * Corrects a seller's business address and phone after approval.
+     *
+     * The registration form closes once a seller is approved, so without this an address that
+     * was wrong or has changed stays on parcel labels and product pages for good.
+     */
+    @Transactional
+    public Map<String, Object> updateAddress(Long adminId, Long registrationId, Map<String, String> body) {
+        SellerRegistration r = regRepo.findById(registrationId)
+                .orElseThrow(() -> new RuntimeException("Registration not found"));
+        String address = required(body, "businessAddress", "Enter the street address.");
+        String city = required(body, "city", "Enter the city.");
+        String state = required(body, "state", "Enter the state.");
+        String pincode = required(body, "pincode", "Enter the pincode.").replace(" ", "");
+        String phone = required(body, "businessPhone", "Enter the business phone number.");
+        if (address.length() > 255) throw new RuntimeException("The street address is too long.");
+        if (city.length() > 100 || state.length() > 100) throw new RuntimeException("The city or state is too long.");
+        if (!pincode.matches("[1-9][0-9]{5}")) throw new RuntimeException("The pincode must be 6 digits.");
+        if (!phone.matches("[+0-9 -]{10,16}")) throw new RuntimeException("Enter a valid phone number.");
+
+        String before = r.getBusinessAddress() + ", " + r.getCity() + ", " + r.getState() + " " + r.getPincode();
+        r.setBusinessAddress(address);
+        r.setCity(city);
+        r.setState(state);
+        r.setPincode(pincode);
+        r.setBusinessPhone(phone);
+        regRepo.save(r);
+        if (r.getUser() != null) {
+            storeRepo.findBySellerId(r.getUser().getId()).ifPresent(store -> {
+                store.setAddress(address);
+                store.setContactPhone(phone);
+                storeRepo.save(store);
+            });
+        }
+        auditService.log(adminId, "admin:" + adminId, "SELLER_ADDRESS_UPDATED", "SellerRegistration",
+                registrationId, "Address changed from " + before + " to " + address + ", " + city + ", "
+                        + state + " " + pincode, null);
+        return Map.of("message", "Address updated");
+    }
+
+    private static String required(Map<String, String> body, String key, String message) {
+        String value = body == null ? null : body.get(key);
+        if (value == null || value.isBlank()) throw new RuntimeException(message);
+        return value.trim();
+    }
+
     private void createSellerStore(User user, SellerRegistration reg) {
         SellerStore store = storeRepo.findBySellerId(user.getId()).orElseGet(() -> {
             SellerStore ns = new SellerStore();

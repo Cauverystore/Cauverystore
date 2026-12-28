@@ -317,6 +317,14 @@ public class SellerRegistrationController {
         return ResponseEntity.ok(approvalService.approve(adminId, registrationId, isSuperAdmin()));
     }
 
+    @PutMapping("/admin/registrations/{registrationId}/address")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<?> updateSellerAddress(@PathVariable Long registrationId, @RequestBody Map<String, String> body) {
+        Long adminId = getCurrentUserId();
+        if (adminId == null) return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
+        return ResponseEntity.ok(approvalService.updateAddress(adminId, registrationId, body));
+    }
+
     @PostMapping("/admin/registrations/{registrationId}/reject")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<?> rejectRegistration(@PathVariable Long registrationId, @RequestBody Map<String, String> body) {
