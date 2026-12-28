@@ -115,6 +115,7 @@ const MessagesDesk = () => {
   const [openId, setOpenId] = useState(null);
   const [thread, setThread] = useState(null);
   const [draft, setDraft] = useState("");
+  const [newName, setNewName] = useState(null); // null when the name is not being edited
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
   const endRef = useRef(null);
@@ -171,6 +172,7 @@ const MessagesDesk = () => {
     setOpenId(id);
     setThread(null);
     setDraft("");
+    setNewName(null);
     setNote(null);
     if (id) loadThread(id, true).then(loadList);
   };
@@ -215,6 +217,16 @@ const MessagesDesk = () => {
     await api.put(`/api/admin/messages/${openId}/status`, { status });
     await loadThread(openId, false);
   }, status === "CLOSED" ? "Chat closed" : "Chat reopened");
+
+  const saveName = (e) => {
+    e.preventDefault();
+    run(async () => {
+      const id = openId;
+      await api.put(`/api/admin/messages/${id}/name`, { name: newName });
+      if (openRef.current === id) setNewName(null);
+      await loadThread(id, false);
+    }, "Name saved");
+  };
 
   const remove = () => {
     if (!window.confirm("Delete this whole chat from the store? This cannot be undone.")) return;
@@ -297,7 +309,19 @@ const MessagesDesk = () => {
               <>
                 <div className="md-head">
                   <button className="md-back" onClick={() => open(null)}>&larr; Chats</button>
-                  <div><strong>{c.name}</strong><small>{NAME[c.channel]}{c.phone ? ` · ${c.phone}` : ""}{c.userId ? " · signed-in shopper" : ""}</small></div>
+                  <div>
+                    {newName === null ? (
+                      <><strong>{c.name}</strong> <button className="md-rename" onClick={() => setNewName(c.named ? c.name : "")}>Edit name</button></>
+                    ) : (
+                      <form className="md-name" onSubmit={saveName}>
+                        <input aria-label="Customer name" autoFocus maxLength={80} value={newName} placeholder="Customer name"
+                          onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setNewName(null)} />
+                        <button className="md-btn" type="submit" disabled={busy}>Save</button>
+                        <button className="md-btn soft" type="button" onClick={() => setNewName(null)}>Cancel</button>
+                      </form>
+                    )}
+                    <small>{NAME[c.channel]}{c.phone ? ` · ${c.phone}` : ""}{c.userId ? " · signed-in shopper" : ""}</small>
+                  </div>
                   <span>
                     <button className="md-btn soft" disabled={busy} onClick={() => setStatus(c.status === "CLOSED" ? "OPEN" : "CLOSED")}>{c.status === "CLOSED" ? "Reopen" : "Close"}</button>
                     <button className="md-btn danger" disabled={busy} onClick={remove}>Delete</button>

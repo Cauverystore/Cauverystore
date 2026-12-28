@@ -147,6 +147,18 @@ public class AdminMessagesController {
         }
     }
 
+    /** Only the desk shows this name; customers never see it. */
+    @PutMapping("/{id}/name")
+    public ResponseEntity<?> rename(@PathVariable Long id, @RequestBody Map<String, String> body, Principal who) {
+        if (!conversations.existsById(id)) return ResponseEntity.notFound().build();
+        try {
+            messaging.rename(id, body.get("name"), name(who));
+            return ResponseEntity.ok(Map.of("ok", true));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id, Principal who) {
         if (!conversations.existsById(id)) return ResponseEntity.notFound().build();
@@ -172,8 +184,9 @@ public class AdminMessagesController {
         String id = c.getExternalId();
         m.put("id", c.getId());
         m.put("channel", c.getChannel());
-        m.put("name", c.getCustomerName() == null || c.getCustomerName().isBlank()
-                ? "Customer " + id.substring(Math.max(0, id.length() - 4)) : c.getCustomerName());
+        boolean named = c.getCustomerName() != null && !c.getCustomerName().isBlank();
+        m.put("name", named ? c.getCustomerName() : "Customer " + id.substring(Math.max(0, id.length() - 4)));
+        m.put("named", named);
         m.put("phone", ChannelGateway.WHATSAPP.equals(c.getChannel()) && ChannelGateway.isPhone(id) ? "+" + id : null);
         m.put("userId", c.getUserId());
         m.put("status", c.getStatus());

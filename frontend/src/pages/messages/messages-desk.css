@@ -42,6 +42,9 @@
 .md-thread { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .md-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 1.25rem; background: #fff; border-bottom: 1px solid var(--md-line); }
 .md-head small { display: block; }
+.md-rename { min-height: 40px; padding: 0 0.5rem; border: 0; background: none; color: #005664; font: inherit; font-size: 0.85rem; text-decoration: underline; cursor: pointer; }
+.md-name { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 4px; }
+.md-name input { min-height: 40px; min-width: 0; padding: 0 0.6rem; border: 1px solid #b9c5c9; border-radius: 6px; font: inherit; }
 .md-head > span { white-space: nowrap; }
 .md-back { display: none; border: 0; background: none; min-height: 40px; color: #005664; font: inherit; cursor: pointer; }
 .md-msgs { flex: 1; overflow-y: auto; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.7rem; }
