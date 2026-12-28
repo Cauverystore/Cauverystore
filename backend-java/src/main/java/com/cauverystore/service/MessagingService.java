@@ -128,7 +128,6 @@ public class MessagingService {
                 userChanged(m.path("system"));
                 continue;
             }
-            if ("reaction".equals(type)) continue;
             // A customer with a WhatsApp username may hide their number: then only their user id (BSUID) is sent.
             String phone = m.path("from").asText("");
             String userId = m.path("from_user_id").asText("");
@@ -144,8 +143,14 @@ public class MessagingService {
             }
             String from = whatsAppSender(phone, userId);
             if (from.isEmpty()) continue;
-            String text = "text".equals(type) ? m.path("text").path("body").asText("") : m.path(type).path("caption").asText("");
-            receive(ChannelGateway.WHATSAPP, from, name, m.path("id").asText(""), text, !"text".equals(type), whatsAppMedia(m, type));
+            String messageId = m.path("id").asText("");
+            Media media = whatsAppMedia(m, type);
+            if ("text".equals(type) || media != null) {
+                String text = media == null ? m.path("text").path("body").asText("") : m.path(type).path("caption").asText("");
+                receive(ChannelGateway.WHATSAPP, from, name, messageId, text + WhatsAppContent.origin(m), media != null, media);
+            } else {
+                receiveOther(from, name, messageId, m);
+            }
             if (!userId.isEmpty() && userId.length() <= 140) {
                 String uid = userId;
                 tx.executeWithoutResult(t -> conversations.rememberWaUserId(ChannelGateway.WHATSAPP, from, uid));
@@ -208,9 +213,6 @@ public class MessagingService {
             String what = MEDIA_LABEL.get(media.type());
             return "[" + what + (media.name() != null ? ": " + media.name() : "") + " - see below]";
         }
-        if (ChannelGateway.WHATSAPP.equals(channel)) {
-            return "[Location, contact or another item the desk can't show - please ask the customer to type it]";
-        }
         return "[Photo, file or other attachment - open it in " + label(channel) + "]";
     }
 
@@ -223,6 +225,20 @@ public class MessagingService {
         } else {
             save(channel, sender, name, null, messageId, body, "NEW", null, null, null);
         }
+    }
+
+    /** Locations, contacts, buttons, orders and every other WhatsApp type, written out as text. */
+    private void receiveOther(String from, String name, String messageId, JsonNode m) {
+        if (messageId.isBlank() || from.length() > 100 || messageId.length() > 250) return;
+        WhatsAppContent.Read r = WhatsAppContent.read(m);
+        // Type only, never the contents: it shows what is still missing without putting customer details in the log.
+        log.info("WhatsApp message type {} {}", logSafe(m.path("type").asText("")), logSafe(m.path("unsupported").path("type").asText("")));
+        String body = clean(r.body() + WhatsAppContent.origin(m));
+        save(ChannelGateway.WHATSAPP, from, name, null, messageId, body, r.status(), r.reason(), r.draft(), null);
+    }
+
+    private static String logSafe(String s) {
+        return clip(s.replaceAll("[^a-zA-Z0-9_]", ""), 40);
     }
 
     private void save(String channel, String sender, String name, Long userId, String messageId, String body,

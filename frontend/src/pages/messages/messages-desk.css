@@ -49,6 +49,7 @@
 .md-msg.out { align-self: flex-end; text-align: right; }
 .md-msg p { margin: 0 0 3px; padding: 0.6rem 0.85rem; border-radius: 8px; background: #fff; border: 1px solid var(--md-line); white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
 .md-msg.out p { background: #e3f1f3; border-color: #c4e0e4; }
+.md-map { display: flex; width: fit-content; align-items: center; min-height: 40px; color: #005664; font-weight: 600; }
 .md-att { margin: 4px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .md-att img, .md-att video { max-width: min(100%, 360px); max-height: 360px; border-radius: 8px; border: 1px solid var(--md-line); }
 .md-follow { margin-bottom: 0.6rem; }

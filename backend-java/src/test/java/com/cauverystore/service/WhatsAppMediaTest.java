@@ -35,7 +35,6 @@ class WhatsAppMediaTest {
     void oddIdsAndOtherTypesAreNotKept() throws Exception {
         assertNull(MessagingService.whatsAppMedia(msg("{\"image\":{\"id\":\"../../me\"}}"), "image"));
         assertNull(MessagingService.whatsAppMedia(msg("{\"location\":{\"latitude\":1}}"), "location"));
-        assertTrue(MessagingService.mediaLabel(ChannelGateway.WHATSAPP, null).contains("ask the customer to type it"));
         assertTrue(MessagingService.mediaLabel(ChannelGateway.INSTAGRAM, null).contains("open it in Instagram"));
     }
 
