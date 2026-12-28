@@ -271,6 +271,40 @@ class MessagingIntegrationTest {
     }
 
     @Test
+    void namesAreFilledInLaterAndStaffNamesAreKept() throws Exception {
+        String noName = whatsapp("555", "n1", "hello").replace("Ravi ர", "");
+        meta(noName);
+        Long id = only().getId();
+        assertEquals("", only().getCustomerName());
+        var admin = as(Role.ADMIN);
+        mvc.perform(get("/api/admin/messages/" + id).with(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.conversation.name").value("Customer 0000")).andExpect(jsonPath("$.conversation.named").value(false));
+        meta(whatsapp("555", "n2", "hello again"));
+        assertEquals("Ravi ர", only().getCustomerName());
+
+        mvc.perform(put("/api/admin/messages/" + id + "/name").contentType("application/json").content("{\"name\":\"x\"}"))
+                .andExpect(status().is4xxClientError());
+        assertEquals("Ravi ர", only().getCustomerName());
+        rename(id, admin, "  Ravi -\\n Tirupur ", 200);
+        assertEquals("Ravi - Tirupur", only().getCustomerName());
+        meta(whatsapp("555", "n3", "me again"));
+        assertEquals("Ravi - Tirupur", only().getCustomerName());
+        rename(id, admin, "x".repeat(81), 400);
+        rename(id + 9999, admin, "x", 404);
+        assertEquals("Ravi - Tirupur", only().getCustomerName());
+
+        rename(id, admin, "", 200);
+        meta(whatsapp("555", "n4", "once more"));
+        assertEquals("Ravi ர", only().getCustomerName());
+        assertEquals(4, messages.findAll().stream().filter(m -> "CUSTOMER".equals(m.getAuthor())).count());
+    }
+
+    private void rename(Long id, org.springframework.test.web.servlet.request.RequestPostProcessor admin, String name, int expected) throws Exception {
+        mvc.perform(put("/api/admin/messages/" + id + "/name").with(admin).contentType("application/json")
+                .content("{\"name\":\"" + name + "\"}")).andExpect(status().is(expected));
+    }
+
+    @Test
     void whatsAppRepliesStopAfterTwentyFourHours() throws Exception {
         meta(whatsapp("555", "wamid.1", "I want a refund"));
         Conversation c = only();

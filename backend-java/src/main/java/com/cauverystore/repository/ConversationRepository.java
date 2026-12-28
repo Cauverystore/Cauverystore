@@ -47,6 +47,15 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
     @Query("update Conversation c set c.unreadCount = 0 where c.id = :id")
     int markRead(@Param("id") Long id);
 
+    /** Only when the chat has no name yet, so a name typed by staff is never replaced. */
+    @Modifying
+    @Query("update Conversation c set c.customerName = :name where c.id = :id and (c.customerName is null or trim(c.customerName) = '')")
+    int fillName(@Param("id") Long id, @Param("name") String name);
+
+    @Modifying
+    @Query("update Conversation c set c.customerName = :name where c.id = :id")
+    int rename(@Param("id") Long id, @Param("name") String name);
+
     /** Returns 1 for the one caller that should send the alert. */
     @Modifying
     @Query("update Conversation c set c.lastNotifiedAt = :now where c.id = :id and (c.lastNotifiedAt is null or c.lastNotifiedAt < :before)")

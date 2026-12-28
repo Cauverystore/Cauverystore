@@ -266,6 +266,9 @@ public class MessagingService {
             c.setUserId(userId);
             c.setCustomerName(clip(clean(name), 200));
             c = conversations.saveAndFlush(c);
+        } else if (!clean(name).isBlank()) {
+            // The first message may have come without a name.
+            conversations.fillName(c.getId(), clip(clean(name), 200));
         }
         ConversationMessage m = new ConversationMessage();
         m.setConversationId(c.getId());
@@ -547,6 +550,16 @@ public class MessagingService {
 
     public void markRead(Long id) {
         tx.executeWithoutResult(t -> conversations.markRead(id));
+    }
+
+    static final int MAX_NAME = 80;
+
+    /** The name shown on the desk, typed by staff. Blank removes it, so the customer's own name can fill it again. */
+    public void rename(Long id, String name, String who) {
+        String s = clean(name).replaceAll("[\\p{Cntrl}\\s]+", " ").trim();
+        if (s.length() > MAX_NAME) throw new IllegalArgumentException("Please use a name of " + MAX_NAME + " characters or fewer.");
+        tx.executeWithoutResult(t -> conversations.rename(id, s));
+        audit.log(null, who, "MESSAGE_CONVERSATION_RENAMED", "Conversation", id, null, null);
     }
 
     public void setStatus(Long id, String status) {
