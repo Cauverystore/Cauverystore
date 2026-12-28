@@ -255,4 +255,34 @@ class SellerApprovalOverrideTest {
         assertEquals(2, service.listByStatus("ALL").size());
         assertEquals("SUBMITTED", service.listByStatus("SUBMITTED").get(0).get("status"));
     }
+
+    private static java.util.Map<String, String> address(String pincode) {
+        return new java.util.HashMap<>(java.util.Map.of("businessAddress", "1 Test Street", "city", "Coimbatore",
+                "state", "Tamil Nadu", "pincode", pincode, "businessPhone", "9000000000"));
+    }
+
+    @Test
+    void anApprovedSellersAddressCanBeCorrected() {
+        reg.setStatus("APPROVED");
+        com.cauverystore.entities.SellerStore store = new com.cauverystore.entities.SellerStore();
+        when(storeRepo.findBySellerId(5L)).thenReturn(Optional.of(store));
+
+        service.updateAddress(ADMIN, 1L, address("641 001"));
+
+        assertEquals("1 Test Street", reg.getBusinessAddress());
+        assertEquals("641001", reg.getPincode());
+        assertEquals("9000000000", reg.getBusinessPhone());
+        assertEquals("1 Test Street", store.getAddress());
+        assertEquals("APPROVED", reg.getStatus(), "correcting an address must not reopen the approval");
+        verify(auditService).log(eq(ADMIN), anyString(), eq("SELLER_ADDRESS_UPDATED"), anyString(), eq(1L), anyString(), any());
+    }
+
+    @Test
+    void aBadAddressIsRefusedAndNothingChanges() {
+        reg.setPincode("600020");
+        assertThrows(RuntimeException.class, () -> service.updateAddress(ADMIN, 1L, address("64101")));
+        assertThrows(RuntimeException.class, () -> service.updateAddress(ADMIN, 1L, address("")));
+        assertEquals("600020", reg.getPincode());
+        verify(regRepo, never()).save(any());
+    }
 }
