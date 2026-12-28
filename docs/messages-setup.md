@@ -57,7 +57,9 @@ Off by default: each reply is saved as a **Preview** and nothing is sent. After 
 - Alert emails go to `MESSAGES_NOTIFY_EMAIL` (default support@cauverystore.in), at most one an hour per chat.
 - WhatsApp, Facebook and Instagram allow a normal reply only within 24 hours of the customer's last message.
 - A failed reply is shown in red and is not sent again automatically.
-- Photos and files are not downloaded. Open them in the channel's own app.
+- WhatsApp photos, videos, voice notes, stickers and files open on the desk. For Instagram and Facebook, open them in that app.
+- WhatsApp locations (with a map link), contacts, button and list choices, forms, products, order requests, reactions, edits and deletions are written out as text. An order request is not a paid order.
+- WhatsApp never passes some messages to a business number, such as polls and group invitations. The desk says so, with a ready reply asking the customer to send it again as text or a photo.
 - Chats are kept until you delete them. A signed-in shopper's website chats are deleted with their account.
 - The store's privacy policy should mention these channels before they are switched on.
 - OpenClaw is not used by this.

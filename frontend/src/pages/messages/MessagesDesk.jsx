@@ -47,6 +47,10 @@ const saveToComputer = (url, name) => {
   a.remove();
 };
 
+// Only the store's own map link opens: a customer's typed links stay as plain text.
+const mapLink = (m) => (m.author === "CUSTOMER" && m.body?.startsWith("[Location]")
+  ? m.body.match(/https:\/\/www\.google\.com\/maps\?q=-?\d+(\.\d+)?,-?\d+(\.\d+)?$/)?.[0] : undefined);
+
 /** A customer's photo, video, voice note or file. Fetched only when asked for, through the staff-only server. */
 const Attachment = ({ messageId, type, name }) => {
   const altText = useAltText();
@@ -303,6 +307,7 @@ const MessagesDesk = () => {
                   {thread.messages.map((m) => (
                     <div key={m.id} className={`md-msg ${m.author === "CUSTOMER" ? "in" : "out"}${m.status === "FAILED" ? " failed" : ""}`}>
                       <p>{m.body}</p>
+                      {mapLink(m) && <a className="md-map" href={mapLink(m)} target="_blank" rel="noopener noreferrer">Open map</a>}
                       {m.attachment && <Attachment messageId={m.id} type={m.attachment.type} name={m.attachment.name} />}
                       <small>
                         {m.author === "BOT" ? "Automatic · " : m.author === "FOLLOWUP" ? "Follow-up · " : ""}{when(m.createdAt)}
