@@ -13,7 +13,6 @@ import ProductImagePicker, { uploadProductImages } from "./ProductImagePicker";
 import BulkUploadInstructions from "./BulkUploadInstructions";
 import useAltText from "../../hooks/useAltText";
 
-const CATEGORIES = ["Electronics","Fashion","Home & Kitchen","Grocery","Beauty","Appliances","Books","Sports & Fitness","Toys & Games"];
 const COUNTRIES = ["India","USA","China","Japan","South Korea","Germany","Vietnam","Taiwan","Other"];
 const WARRANTY = ["6 Months","1 Year","2 Years","3 Years","No Warranty"];
 const RETURN_POLICY = ["7 Days","10 Days","15 Days","No Returns"];
@@ -43,7 +42,7 @@ const ProductManagement = () => {
   const canManageCategories = isAdmin || role === "EXECUTIVE" || isSuperAdmin;
 
   const [tab, setTab] = useState("add");
-  const [form, setForm] = useState({ name:"",brand:"",category:"Electronics",price:"",mrp:"",stock:"",sku:"",description:"",manufacturer:"",modelNumber:"",barcode:"",hsnCode:"",prePackagedAndLabelled:true,gstRateSelectionId:undefined,countryOfOrigin:"India",shortDescription:"",technicalSpecs:"",warranty:"1 Year",returnPolicy:"7 Days",billDescription:"",cessRate:"",uom:"NOS",metaTitle:"",metaDescription:"",keywords:"",slug:"",weight:"",dimensions:"",shippingClass:"Standard",deliveryDays:"",badges:"None",sellerId:null });
+  const [form, setForm] = useState({ name:"",brand:"",category:"",price:"",mrp:"",stock:"",sku:"",description:"",manufacturer:"",modelNumber:"",barcode:"",hsnCode:"",prePackagedAndLabelled:true,gstRateSelectionId:undefined,countryOfOrigin:"India",shortDescription:"",technicalSpecs:"",warranty:"1 Year",returnPolicy:"7 Days",billDescription:"",cessRate:"",uom:"NOS",metaTitle:"",metaDescription:"",keywords:"",slug:"",weight:"",dimensions:"",shippingClass:"Standard",deliveryDays:"",badges:"None",sellerId:null });
   const [submitting, setSubmitting] = useState(false);
   const [newImages, setNewImages] = useState([]);
   const [msg, setMsg] = useState(null);
@@ -95,20 +94,21 @@ const ProductManagement = () => {
 
   const handleAdd = async () => {
     if (!form.name||!form.price||!form.stock) { setMsg({type:"error",text:"Name, Price, and Stock are required."}); return; }
+    if (!form.category) { setMsg({type:"error",text:"Choose a category."}); return; }
     // Without a seller there is no state of origin, and checkout cannot tax the product.
     if (!isSeller && !form.sellerId) { setMsg({type:"error",text:"Choose the seller, so the product has a state of origin."}); return; }
     setSubmitting(true); setMsg(null);
     try {
       const ep = isSeller?"/api/seller/products":"/api/admin/products/add";
       if (form.mrp && parseFloat(form.price) > parseFloat(form.mrp)) { setMsg({type:"error",text:"The price is above the MRP."}); setSubmitting(false); return; }
-      const data = { name:form.name,brand:form.brand,price:parseFloat(form.price),mrp:form.mrp?parseFloat(form.mrp):null,stock:parseInt(form.stock),sku:form.sku,description:form.description,manufacturer:form.manufacturer,modelNumber:form.modelNumber,barcode:form.barcode,hsnCode:form.hsnCode,prePackagedAndLabelled:form.prePackagedAndLabelled,gstRateSelectionId:form.gstRateSelectionId??null,countryOfOrigin:form.countryOfOrigin,shortDescription:form.shortDescription,technicalSpecs:form.technicalSpecs,warranty:form.warranty,returnPolicy:form.returnPolicy,metaTitle:form.metaTitle,metaDescription:form.metaDescription,metaKeywords:form.keywords,billDescription:form.billDescription.trim()||null,cessRate:form.cessRate!==""?parseFloat(form.cessRate):null,uom:form.uom||"NOS",slug:form.slug||slugify(form.name),weight:form.weight?parseFloat(form.weight):null,dimensions:form.dimensions,shippingClass:form.shippingClass,deliveryDays:form.deliveryDays?parseInt(form.deliveryDays):null,badges:form.badges!=="None"?[form.badges]:[], ...(isSeller?{}:{sellerId:form.sellerId}) };
+      const data = { name:form.name,brand:form.brand,category:{id:Number(form.category)},price:parseFloat(form.price),mrp:form.mrp?parseFloat(form.mrp):null,stock:parseInt(form.stock),sku:form.sku,description:form.description,manufacturer:form.manufacturer,modelNumber:form.modelNumber,barcode:form.barcode,hsnCode:form.hsnCode,prePackagedAndLabelled:form.prePackagedAndLabelled,gstRateSelectionId:form.gstRateSelectionId??null,countryOfOrigin:form.countryOfOrigin,shortDescription:form.shortDescription,technicalSpecs:form.technicalSpecs,warranty:form.warranty,returnPolicy:form.returnPolicy,metaTitle:form.metaTitle,metaDescription:form.metaDescription,metaKeywords:form.keywords,billDescription:form.billDescription.trim()||null,cessRate:form.cessRate!==""?parseFloat(form.cessRate):null,uom:form.uom||"NOS",slug:form.slug||slugify(form.name),weight:form.weight?parseFloat(form.weight):null,dimensions:form.dimensions,shippingClass:form.shippingClass,deliveryDays:form.deliveryDays?parseInt(form.deliveryDays):null,badges:form.badges!=="None"?[form.badges]:[], ...(isSeller?{}:{sellerId:form.sellerId}) };
       const res = await api.post(ep, data);
       const failed = newImages.length>0 ? await uploadProductImages(res.data?.id, newImages) : [];
       setMsg(failed.length>0
         ? {type:"error",text:`Product created, but ${failed.length} image(s) could not be uploaded (${failed.join(", ")}). Add them with the Images button in the Products tab.`}
         : {type:"success",text:(newImages.length>0?"Product created with images!":"Product created!")+(isSeller?"":" Add its compliance details (Compliance button in the Products tab); it stays off sale until they pass.")});
       setNewImages([]); loadProducts();
-      setForm({ name:"",brand:"",category:"Electronics",price:"",mrp:"",stock:"",sku:"",description:"",manufacturer:"",modelNumber:"",barcode:"",hsnCode:"",prePackagedAndLabelled:true,gstRateSelectionId:undefined,countryOfOrigin:"India",shortDescription:"",technicalSpecs:"",warranty:"1 Year",returnPolicy:"7 Days",billDescription:"",cessRate:"",uom:"NOS",metaTitle:"",metaDescription:"",keywords:"",slug:"",weight:"",dimensions:"",shippingClass:"Standard",deliveryDays:"",badges:"None" });
+      setForm({ name:"",brand:"",category:"",price:"",mrp:"",stock:"",sku:"",description:"",manufacturer:"",modelNumber:"",barcode:"",hsnCode:"",prePackagedAndLabelled:true,gstRateSelectionId:undefined,countryOfOrigin:"India",shortDescription:"",technicalSpecs:"",warranty:"1 Year",returnPolicy:"7 Days",billDescription:"",cessRate:"",uom:"NOS",metaTitle:"",metaDescription:"",keywords:"",slug:"",weight:"",dimensions:"",shippingClass:"Standard",deliveryDays:"",badges:"None" });
     } catch (err) { setMsg({type:"error",text:err.response?.data?.error||"Failed"}); }
     setSubmitting(false);
   };
@@ -224,7 +224,16 @@ const ProductManagement = () => {
       {tab === "add" && (<>
         <div style={S.section}><h3 style={S.sTitle}>Basic Info</h3>
           {fld("Product Name *", "name")}
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0.75rem"}}>          {fld("Brand","brand")}{fld("Category","category",null,categories.length>0?categories.map(c=>c.name):CATEGORIES)}</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0.75rem"}}>          {fld("Brand","brand")}
+            {/* The server links a product to its category by id; a name alone is dropped and the product is saved with none. */}
+            <div style={S.field}><label style={S.label} htmlFor="pm-category">Category *</label>
+              <select id="pm-category" style={S.select} value={form.category} onChange={e=>set("category",e.target.value)}>
+                <option value="">Select category</option>
+                {categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              {categories.length===0 && <div style={{fontSize:"0.7rem",color:"#64748B",marginTop:"2px"}}>No categories loaded. Refresh the page, or add one in the Categories tab.</div>}
+            </div>
+          </div>
           {fld("Description","description","textarea")}
           {!isSeller && <SellerOrigin value={form.sellerId} onChange={(id)=>setForm(f=>({...f,sellerId:id}))} />}
         </div>
@@ -409,7 +418,7 @@ const ProductManagement = () => {
             <HsnPicker
               value={editForm.hsnCode||""}
               onChange={(code)=>setEditForm(f=>({...f,hsnCode:code,gstRateSelectionId:undefined}))}
-              categoryId={editing.category?.name||editing.category||null}
+              categoryId={editing.category?.id??null}
               productName={editForm.name}
               unitPrice={editForm.price?Number(editForm.price):null}
               prePackaged={editForm.prePackagedAndLabelled}

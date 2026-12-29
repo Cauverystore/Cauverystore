@@ -215,6 +215,7 @@ public class ProductService {
         return productRepo.searchAllProducts(min, max, pageable);
     }
 
+    @CacheEvict(value = "products", allEntries = true)
     public ProductImage addImage(Long productId, String url) {
         Product product = getProductById(productId);
         ProductImage image = new ProductImage();
@@ -611,7 +612,6 @@ public class ProductService {
         return sid != null ? sid : authorizationService.getCurrentUserId();
     }
 
-    @CacheEvict(value = {"products", "categories"}, allEntries = true)
     /**
      * Classifies one product, without touching anything else about it.
      *
@@ -626,6 +626,7 @@ public class ProductService {
      * published rate the choice between them has to have been made.
      */
     @Transactional
+    @CacheEvict(value = {"products", "categories"}, allEntries = true)
     public Product assignHsnCode(Long productId, String hsnCode, Boolean prePackaged,
                                  Long gstRateSelectionId) {
         Product existing = getProductById(productId);
@@ -667,6 +668,7 @@ public class ProductService {
         }
     }
 
+    @CacheEvict(value = {"products", "categories"}, allEntries = true)
     public Product updateProduct(Long productId, Product product) {
         Product existing = getProductById(productId);
         Integer stockBefore = liveStock(productId);
@@ -913,6 +915,7 @@ public class ProductService {
     }
 
     @Transactional
+    @CacheEvict(value = {"products", "categories"}, allEntries = true)
     public ProductVariant addVariant(Long productId, ProductVariant variant) {
         Product p = getProductById(productId);
         variant.setProduct(p);
@@ -920,6 +923,7 @@ public class ProductService {
     }
 
     @Transactional
+    @CacheEvict(value = {"products", "categories"}, allEntries = true)
     public ProductVariant updateVariant(Long productId, Long variantId, ProductVariant variant) {
         ProductVariant existing = variantRepo.findById(variantId)
                 .orElseThrow(() -> new RuntimeException("Variant not found"));
@@ -935,6 +939,7 @@ public class ProductService {
     }
 
     @Transactional
+    @CacheEvict(value = {"products", "categories"}, allEntries = true)
     public void deleteVariant(Long productId, Long variantId) {
         ProductVariant variant = variantRepo.findById(variantId)
                 .orElseThrow(() -> new RuntimeException("Variant not found"));
@@ -1032,6 +1037,7 @@ public class ProductService {
     }
 
     @Transactional
+    @CacheEvict(value = "products", allEntries = true)
     public void reorderImages(Long productId, List<Long> imageIds) {
         Product p = getProductById(productId);
         Map<Long, ProductImage> map = new HashMap<>();
@@ -1094,6 +1100,7 @@ public class ProductService {
     }
 
     @Transactional
+    @CacheEvict(value = "products", allEntries = true)
     public void backfillThumbnails() {
         List<ProductImage> images = productImageRepo.findAll();
         for (ProductImage img : images) {
@@ -1130,6 +1137,7 @@ public class ProductService {
         return p.getDiscounts();
     }
 
+    @CacheEvict(value = "products", allEntries = true)
     public Discount addDiscount(Long productId, Discount discount) {
         Product p = getProductById(productId);
         discount.setProduct(p);
@@ -1140,6 +1148,7 @@ public class ProductService {
         return discountRepo.findById(discountId).orElseThrow();
     }
 
+    @CacheEvict(value = "products", allEntries = true)
     public Discount updateDiscount(Long productId, Long discountId, Discount discount) {
         Discount existing = discountRepo.findById(discountId).orElseThrow();
         if (discount.getType() != null) existing.setType(discount.getType());
@@ -1150,6 +1159,7 @@ public class ProductService {
         return discountRepo.save(existing);
     }
 
+    @CacheEvict(value = "products", allEntries = true)
     public void deleteDiscount(Long productId, Long discountId) {
         discountRepo.deleteById(discountId);
     }
@@ -1225,6 +1235,7 @@ public class ProductService {
         return getActiveProducts().stream().limit(10).toList();
     }
 
+    @CacheEvict(value = "products", allEntries = true)
     public Map<String, Object> addDiscount(Long productId, Map<String, Object> discount) {
         Product p = getProductById(productId);
         Discount d = new Discount();

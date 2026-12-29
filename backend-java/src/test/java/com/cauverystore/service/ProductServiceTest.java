@@ -933,4 +933,24 @@ class ProductServiceTest {
         assertTrue(c.isMain() ^ b.isMain(), "exactly one remaining photo becomes main");
         assertTrue(c.isMain(), "lowest sort order (null counts as 0) wins");
     }
+
+    // The product lists are cached, so a write without this keeps showing the old stock.
+    @Test
+    void everyProductWriteClearsTheProductCache() {
+        Set<String> writes = new HashSet<>(Set.of("addProduct", "updateProduct", "assignHsnCode", "updateStock",
+                "updateActiveStatus", "suspendProduct", "cloneProduct", "bulkUpload", "bulkEdit",
+                "deleteProductCascade", "forceDeleteProduct", "addVariant", "updateVariant", "deleteVariant",
+                "addImage", "attachImageUrls", "uploadImage", "reorderImages", "setMainImage", "deleteImage",
+                "addDiscount", "updateDiscount", "deleteDiscount", "publishChecked", "updatePriceChecked",
+                "setActiveChecked", "applyWatcherChange"));
+        Set<String> seen = new HashSet<>();
+        for (var method : ProductService.class.getDeclaredMethods()) {
+            if (!writes.contains(method.getName()) || method.isSynthetic()) continue;
+            seen.add(method.getName());
+            var evict = method.getAnnotation(org.springframework.cache.annotation.CacheEvict.class);
+            assertNotNull(evict, method.getName() + " does not clear the product cache");
+            assertTrue(List.of(evict.value()).contains("products") && evict.allEntries(), method.getName());
+        }
+        assertEquals(writes, seen);
+    }
 }
