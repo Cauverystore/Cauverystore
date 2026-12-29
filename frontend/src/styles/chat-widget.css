@@ -369,21 +369,33 @@
 @media (max-width: 480px) {
   .cw-widget {
     right: 0.75rem;
-    bottom: calc(5rem + var(--bottom-bar-offset, 0px));
     width: calc(100vw - 1.5rem);
-    height: calc(100vh - 6.5rem - var(--bottom-bar-offset, 0px));
   }
+}
 
-  .cw-launcher {
-    right: 0.75rem;
+/* Phones: an icon inside the bottom bar (which keeps room for it), so it never covers the page. */
+@media (max-width: 767px) {
+  .cw-widget {
     bottom: calc(0.75rem + var(--bottom-bar-offset, 0px));
-    padding: 0;
-    width: 54px;
-    min-width: 54px;
-    height: 54px;
+    height: min(560px, calc(100vh - 2rem - var(--bottom-bar-offset, 0px)));
   }
 
-  /* Small phones: icon only, so it doesn't cover the page. */
+  .cw-launcher,
+  .cw-launcher.cw-launcher-open {
+    right: 8px;
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    padding: 0;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    box-shadow: none;
+  }
+
+  .cw-launcher .cw-icon {
+    width: 22px;
+    height: 22px;
+  }
+
   .cw-launcher-label {
     display: none;
   }

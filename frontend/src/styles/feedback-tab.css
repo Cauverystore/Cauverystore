@@ -20,6 +20,20 @@
   box-shadow: -2px 2px 8px rgba(0, 0, 0, 0.15);
 }
 .fb-tab:hover { background: var(--color-primary-hover, #006475); }
+/* Phones: a button at the end of the page, because a tab on the edge covers the text. */
+@media (max-width: 767px) {
+  .fb-tab {
+    position: static;
+    display: block;
+    transform: none;
+    rotate: none;
+    writing-mode: horizontal-tb;
+    margin: 1rem auto calc(1rem + var(--bottom-bar-offset, 0px));
+    padding: 0.7rem 1.5rem;
+    border-radius: 999px;
+    box-shadow: none;
+  }
+}
 .fb-tab:focus-visible { outline: 3px solid var(--color-primary-light, #CCEDF1); outline-offset: 2px; }
 
 .fb-backdrop {

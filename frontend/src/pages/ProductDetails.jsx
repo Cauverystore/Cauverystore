@@ -353,15 +353,12 @@ const ProductDetails = () => {
         </div>
 
         {/* Answers the questions that stop a purchase - delivery cost, returns, payment, who
-            sells it - next to the buttons. Figures mirror the cart (free delivery from 500,
-            otherwise 40) and the product's own return period, so keep them in step. */}
+            sells it - next to the buttons. Delivery is charged by parcel weight, so no figure is
+            given here; the cart shows it. Returns follow the product's own return period. */}
         <ul className="pd-assurance">
           <li>
             <Truck size={18} />
-            <span>
-              <strong>{tr("productDetails.freeDeliveryOnOrdersOf")}</strong>
-              {(product.dealPrice || product.price) < 500 && <> ({"₹"}{tr("productDetails.40BelowThat")}</>}
-            </span>
+            <span><strong>{tr("productDetails.freeDeliveryOnOrdersOf")}</strong></span>
           </li>
           <li>
             <RotateCcw size={18} />

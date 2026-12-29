@@ -208,7 +208,6 @@ function App() {
         <ImpersonationBanner />
         <PasswordExpiryBanner />
         <ChatWidget />
-        <FeedbackTab />
         <CookieBanner />
         <Suspense fallback={<div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "60vh", color: "#94a3b8", fontSize: "0.95rem" }}>{i18n.t("msgs.loadingPage")}</div>}>
         <LangRoutes>
@@ -361,6 +360,8 @@ function App() {
         </Routes>
         </LangRoutes>
         </Suspense>
+        {/* Last, so that on phones the button sits at the end of the page. */}
+        <FeedbackTab />
         </ConfirmProvider>
         </WishlistProvider>
       </AuthProvider>
