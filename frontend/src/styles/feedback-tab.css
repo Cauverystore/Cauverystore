@@ -146,5 +146,4 @@ textarea.fb-input { resize: vertical; min-height: 90px; }
 @media (max-width: 600px) {
   .fb-backdrop { align-items: flex-end; padding: 0; }
   .fb-panel { width: 100%; border-radius: 14px 14px 0 0; max-height: 90vh; }
-  .fb-tab { font-size: 0.78rem; padding: 0.7rem 0.35rem; }
 }
