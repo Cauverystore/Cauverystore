@@ -13,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.hibernate.Hibernate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -142,8 +143,39 @@ public class ProductService {
     // same as anyone else; "my own products" is served exclusively by the seller/admin
     // management endpoints below, not the public catalog.
     @Cacheable(value = "products", key = "'active'")
+    @Transactional
     public List<Product> getActiveProducts() {
-        return productRepo.findByActiveTrue().stream().filter(ProductService::isApprovedForShoppers).toList();
+        return loadedForCache(productRepo.findByActiveTrue().stream()
+                .filter(ProductService::isApprovedForShoppers).toList());
+    }
+
+    /**
+     * Loads everything a product page sends, before the list is cached. These parts load on first
+     * use, which only works while the request that read the product is open. The cached copy outlives
+     * it, so a part nobody had used yet broke the list for every later visitor until the next product
+     * save. A part added to Product's JSON must be added here; ProductListCacheDatabaseTest checks it.
+     *
+     * The callers are @Transactional because chat messages also ask for the list, with no request open.
+     */
+    private static List<Product> loadedForCache(List<Product> products) {
+        for (Product p : products) {
+            Hibernate.initialize(p.getCategory());
+            Hibernate.initialize(p.getProductBrand());
+            Hibernate.initialize(p.getBadges());
+            Hibernate.initialize(p.getTags());
+            Hibernate.initialize(p.getImages());
+            Hibernate.initialize(p.getVariants());
+            Hibernate.initialize(p.getDiscounts());
+            Hibernate.initialize(p.getReviews());
+            if (p.getReviews() != null) p.getReviews().forEach(r -> Hibernate.initialize(r.getUser()));
+            Hibernate.initialize(p.getQuestions());
+            if (p.getQuestions() != null) p.getQuestions().forEach(q -> {
+                Hibernate.initialize(q.getUser());
+                Hibernate.initialize(q.getAnswers());
+                if (q.getAnswers() != null) q.getAnswers().forEach(a -> Hibernate.initialize(a.getUser()));
+            });
+        }
+        return products;
     }
 
     // Rows written before approval existed have no status; they were live then and stay live.
@@ -181,14 +213,15 @@ public class ProductService {
     }
 
     @Cacheable(value = "products", key = "'all'")
+    @Transactional
     public List<Product> getAllProducts() {
         if (authorizationService.hasRole("SELLER")) {
             Long sellerId = currentSellerId();
-            return productRepo.findAll().stream()
+            return loadedForCache(productRepo.findAll().stream()
                     .filter(p -> sellerId.equals(p.getSellerId()))
-                    .toList();
+                    .toList());
         }
-        return productRepo.findAll();
+        return loadedForCache(productRepo.findAll());
     }
 
     public Page<Product> searchProducts(String name, String categoryName, Double min, Double max,
@@ -550,11 +583,12 @@ public class ProductService {
     }
 
     @Cacheable(value = "products", key = "#sellerId != null ? 'seller:' + #sellerId : 'all'")
+    @Transactional
     public List<Product> getAllProducts(Long sellerId) {
         if (sellerId != null) {
-            return productRepo.findAll().stream()
+            return loadedForCache(productRepo.findAll().stream()
                     .filter(p -> sellerId.equals(p.getSellerId()))
-                    .toList();
+                    .toList());
         }
         return getAllProducts();
     }

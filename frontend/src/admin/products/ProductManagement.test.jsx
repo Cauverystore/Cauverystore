@@ -72,3 +72,22 @@ test("the edit form looks up HSN suggestions by category id", async () => {
   await click("Edit");
   expect(lastPickerCategory()).toBe(7);
 });
+
+test("a list that cannot be read shows an error, not an empty shop", async () => {
+  api.get.mockImplementation((url) => Promise.resolve({ data: url === "/api/categories" ? categories : '[{"id":85}]{"error":"x"}' }));
+  await click("Products");
+  expect(el.textContent).toContain("could not be read");
+  expect(el.textContent).toContain("Your products are safe");
+});
+
+test("saving an edit goes back to the list and loads it once", async () => {
+  api.put.mockReset().mockResolvedValue({ data: {} });
+  await click("Products");
+  await click("Edit");
+  api.get.mockClear();
+  await click("Save Changes");
+  expect(api.put).toHaveBeenCalledTimes(1);
+  expect(api.get.mock.calls.filter(([url]) => url === "/api/admin/products/all")).toHaveLength(1);
+  expect(el.textContent).toContain("Updated!");
+  expect(el.textContent).toContain("Polo");
+});

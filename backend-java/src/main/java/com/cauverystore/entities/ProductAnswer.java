@@ -15,7 +15,7 @@ public class ProductAnswer extends BaseEntity {
     private ProductQuestion question;
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
-    @JsonIgnoreProperties({"password", "refreshToken"})
+    @JsonIgnoreProperties({"password", "refreshToken", "role", "email", "phone", "orders", "cart", "addresses", "active", "status"})
     private User user;
 
     @java.lang.SuppressWarnings("all")
@@ -44,7 +44,7 @@ public class ProductAnswer extends BaseEntity {
         this.question = question;
     }
 
-    @JsonIgnoreProperties({"password", "refreshToken"})
+    @JsonIgnoreProperties({"password", "refreshToken", "role", "email", "phone", "orders", "cart", "addresses", "active", "status"})
     @java.lang.SuppressWarnings("all")
     public void setUser(final User user) {
         this.user = user;
