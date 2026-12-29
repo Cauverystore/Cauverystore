@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../api/axios";
 import { OPEN_COOKIE_SETTINGS } from "./CookieBanner";
@@ -10,6 +10,14 @@ const Footer = () => {
   const { t } = useTranslation();
   const [email, setEmail] = useState("");
   const [msg, setMsg] = useState("");
+  // "Back to top" only shows once the shopper has scrolled down; before that it covers the page for nothing.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 600);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const handleSubscribe = async (e) => {
     e.preventDefault();
@@ -166,7 +174,7 @@ const Footer = () => {
     </footer>
 
     {/* Back to Top */}
-    <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} title={t("footer.backToTop")} aria-label={t("footer.backToTop")} style={{
+    {scrolled && <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} title={t("footer.backToTop")} aria-label={t("footer.backToTop")} style={{
       position: "fixed", bottom: "calc(80px + var(--bottom-bar-offset, 0px))", right: "1.5rem", zIndex: 50,
       width: 40, height: 40, borderRadius: "50%", background: "var(--color-primary, #00788C)",
       color: "#fff", border: "none", cursor: "pointer", display: "flex",
@@ -175,7 +183,7 @@ const Footer = () => {
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
         <path d="M18 15l-6-6-6 6"/>
       </svg>
-    </button>
+    </button>}
   </>
 );
 };

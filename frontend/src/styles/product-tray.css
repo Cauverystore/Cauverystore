@@ -588,7 +588,8 @@
   justify-content: space-around;
   background: var(--color-surface, #fff);
   border-top: 1px solid var(--color-border, #e5e7eb);
-  padding: 6px 0 env(safe-area-inset-bottom, 6px);
+  /* The room on the right is for the chat button (chat-widget.css). */
+  padding: 6px 60px env(safe-area-inset-bottom, 6px) 0;
   box-shadow: 0 -2px 8px rgba(0,0,0,0.06);
 }
 
@@ -596,7 +597,7 @@
   .pt-bottom-bar { display: none; }
 }
 
-/* Floating buttons (chat launcher, back to top) read this to sit above the bar. */
+/* Things fixed to the bottom of the screen (chat window, back to top) read this to sit above the bar. */
 @media (max-width: 767px) {
   :root { --bottom-bar-offset: calc(56px + env(safe-area-inset-bottom, 0px)); }
 }
