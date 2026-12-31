@@ -83,6 +83,9 @@ const AdminGstCompliance = () => {
       await api.post("/api/gst/configurations", {
         ...config, ...form, annualTurnover: turnover,
         tcsRegistrationDate: form.tcsRegistrationDate || null,
+        // The saved account number is never sent to this page, so an empty box means "keep it".
+        // Left undefined, it is not posted and the server leaves the stored one alone.
+        nodalAccountNumber: form.nodalAccountNumber?.trim() || undefined,
       });
       setNotice("Saved. Re-checking compliance…");
       await load();
@@ -358,7 +361,8 @@ const AdminGstCompliance = () => {
         </p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(230px,1fr))", gap: "1rem" }}>
           <div><label style={lbl}>Bank</label><input name="nodalBankName" value={form.nodalBankName || ""} onChange={change} style={inp} /></div>
-          <div><label style={lbl}>Account number</label><input name="nodalAccountNumber" value={form.nodalAccountNumber || ""} onChange={change} style={inp} /></div>
+          <div><label style={lbl}>Account number</label><input name="nodalAccountNumber" value={form.nodalAccountNumber || ""} onChange={change} style={inp} autoComplete="off" />
+            {config?.nodalAccountMasked && <span style={hint}>Saved: {config.nodalAccountMasked}. Leave empty to keep it.</span>}</div>
           <div><label style={lbl}>IFSC</label><input name="nodalIfsc" value={form.nodalIfsc || ""} onChange={change} style={inp} placeholder="HDFC0001234" /></div>
         </div>
 

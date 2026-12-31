@@ -269,6 +269,8 @@ public class GstInvoiceService {
         inv.setCustomerEmail(buyer != null ? buyer.getEmail() : null);
         inv.setSellerGstin(gstin);
         inv.setSellerLegalName(sellerLegalName);
+        // Copied like the rest, so renaming the shop later leaves issued invoices as they were.
+        inv.setSellerTradeName(tradeNameToPrint(config));
         inv.setSellerAddress(sellerAddress);
         inv.setInvoiceDate(LocalDate.now());
         assertBooksAreOpen(inv.getSellerId(), inv.getInvoiceDate());
@@ -1525,9 +1527,79 @@ public class GstInvoiceService {
             m.put("invoicePrefix", c.getInvoicePrefix());
             m.put("annualTurnover", c.getAnnualTurnover());
             m.put("address", c.getAddress());
+            m.put("pan", c.getPan());
+            m.put("cin", c.getCin());
+            m.put("tcsGstin", c.getTcsGstin());
+            m.put("tcsRegistrationDate", c.getTcsRegistrationDate());
+            m.put("nodalBankName", c.getNodalBankName());
+            m.put("nodalIfsc", c.getNodalIfsc());
+            // Enough to recognise the account by. The portal passwords and API keys are never
+            // sent, and saving leaves whatever was not sent back as it was.
+            m.put("nodalAccountMasked", maskAccount(c.getNodalAccountNumber()));
             list.add(m);
         }
         return Map.of("configurations", list, "total", list.size());
+    }
+
+    private static String maskAccount(String account) {
+        if (isBlank(account)) return null;
+        String a = account.trim();
+        return a.length() <= 4 ? "****" : "****" + a.substring(a.length() - 4);
+    }
+
+    /** The trade name as an invoice shows it: only when it says something the legal name does not. */
+    private static String tradeNameToPrint(GstConfiguration config) {
+        if (config == null || isBlank(config.getTradeName())) return null;
+        String trade = config.getTradeName().trim();
+        return config.getLegalName() != null && trade.equalsIgnoreCase(config.getLegalName().trim())
+                ? null : trade;
+    }
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper CONFIG_MAPPER =
+            new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules()
+                    .configure(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+
+    /**
+     * Saves the fields that were sent and leaves the rest of the stored registration alone.
+     *
+     * The admin form does not hold every column, and saving it as a whole row blanked the ones
+     * it left out: a saved escrow account was erased by correcting the address. A field sent as
+     * null or empty is still cleared; only a field that is absent is kept.
+     */
+    @Transactional
+    public Map<String, Object> updateConfiguration(Map<String, Object> changes) {
+        GstConfiguration config = storedConfiguration(changes);
+        String gstinBefore = config.getGstin();
+        try {
+            CONFIG_MAPPER.updateValue(config, changes);
+        } catch (com.fasterxml.jackson.databind.JsonMappingException e) {
+            throw new IllegalArgumentException("One of the values could not be read. Check the "
+                    + "date and the number fields.");
+        }
+        // The PAN is part of the GSTIN, so a corrected GSTIN makes the stored one stale.
+        if (gstinBefore != null && config.getGstin() != null
+                && !gstinBefore.equalsIgnoreCase(config.getGstin().trim())) {
+            config.setPan(null);
+        }
+        saveConfiguration(config);
+        return Map.of("message", "GST configuration saved");
+    }
+
+    private GstConfiguration storedConfiguration(Map<String, Object> changes) {
+        Object id = changes.get("id");
+        if (id != null) {
+            Long key;
+            try {
+                key = Long.valueOf(id.toString());
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("'" + id + "' is not a saved registration.");
+            }
+            return configRepo.findById(key).orElseThrow(() -> new IllegalArgumentException(
+                    "This registration no longer exists. Reload the page and try again."));
+        }
+        Object gstin = changes.get("gstin");
+        return gstin == null ? new GstConfiguration()
+                : configRepo.findByGstin(gstin.toString().trim().toUpperCase()).orElseGet(GstConfiguration::new);
     }
 
     @Transactional
@@ -2046,6 +2118,9 @@ public class GstInvoiceService {
         sellCell.setPadding(5);
         sellCell.addElement(new Paragraph("Seller (Supplier)", bold10));
         sellCell.addElement(new Paragraph(safeStr(inv.getSellerLegalName()), normal9));
+        if (!isBlank(inv.getSellerTradeName())) {
+            sellCell.addElement(new Paragraph("Trade name: " + inv.getSellerTradeName(), normal9));
+        }
         sellCell.addElement(new Paragraph("GSTIN: " + safeStr(inv.getSellerGstin()), normal9));
         sellCell.addElement(new Paragraph("Address: " + safeStr(inv.getSellerAddress()), small8));
         // The first two digits of a GSTIN are the state code; the buyer's is printed, so the

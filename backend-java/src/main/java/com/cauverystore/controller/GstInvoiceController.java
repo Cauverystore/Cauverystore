@@ -616,8 +616,8 @@ public class GstInvoiceController {
 
     @PostMapping("/configurations")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
-    public ResponseEntity<?> saveConfiguration(@RequestBody GstConfiguration config) {
-        return ResponseEntity.ok(gstService.saveConfiguration(config));
+    public ResponseEntity<?> saveConfiguration(@RequestBody java.util.Map<String, Object> changes) {
+        return ResponseEntity.ok(gstService.updateConfiguration(changes));
     }
 
     @GetMapping("/dashboard")
