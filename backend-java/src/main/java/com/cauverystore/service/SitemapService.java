@@ -37,9 +37,9 @@ public class SitemapService {
      *  live listings than this reads as an empty shelf and should not be offered to Google. */
     private static final int MIN_PRODUCTS_TO_LIST_CATEGORY = 10;
 
-    /** The policy pages print "Last updated: 10 October 2026". Update this date whenever the
+    /** The policy pages print "Last updated: 31 December 2026". Update this date whenever the
      *  wording of the privacy, terms, shipping or refund policy changes. */
-    private static final LocalDateTime POLICIES_LAST_UPDATED = LocalDateTime.of(2026, 10, 10, 0, 0);
+    private static final LocalDateTime POLICIES_LAST_UPDATED = LocalDateTime.of(2026, 12, 31, 0, 0);
 
     /** The privacy policy and the account deletion page change together, apart from the others. */
     private static final LocalDateTime PRIVACY_LAST_UPDATED = LocalDateTime.of(2026, 12, 31, 0, 0);
