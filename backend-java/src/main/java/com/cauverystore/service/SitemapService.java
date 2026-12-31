@@ -41,6 +41,9 @@ public class SitemapService {
      *  wording of the privacy, terms, shipping or refund policy changes. */
     private static final LocalDateTime POLICIES_LAST_UPDATED = LocalDateTime.of(2026, 10, 10, 0, 0);
 
+    /** The privacy policy and the account deletion page change together, apart from the others. */
+    private static final LocalDateTime PRIVACY_LAST_UPDATED = LocalDateTime.of(2026, 12, 31, 0, 0);
+
     private static final DateTimeFormatter LASTMOD_FORMAT = DateTimeFormatter.ISO_LOCAL_DATE;
 
     private final ProductRepository productRepository;
@@ -98,7 +101,8 @@ public class SitemapService {
         addUrl(xml, base, "/about", null, langs);
         addUrl(xml, base, "/contact", null, langs);
         addUrl(xml, base, "/faq", null, langs);
-        addUrl(xml, base, "/privacy-policy", POLICIES_LAST_UPDATED, langs);
+        addUrl(xml, base, "/privacy-policy", PRIVACY_LAST_UPDATED, langs);
+        addUrl(xml, base, "/delete-account", PRIVACY_LAST_UPDATED, langs);
         addUrl(xml, base, "/terms-and-conditions", POLICIES_LAST_UPDATED, langs);
         addUrl(xml, base, "/shipping-policy", POLICIES_LAST_UPDATED, langs);
         addUrl(xml, base, "/refund-policy", POLICIES_LAST_UPDATED, langs);

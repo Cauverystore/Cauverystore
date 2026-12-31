@@ -46,7 +46,7 @@ const policies = {
       return i18n.t("footer.privacy");
     },
 
-    updated: "20 October 2026",
+    updated: "31 December 2026",
 
     sections: [
       {
@@ -103,6 +103,36 @@ const policies = {
 
         get content() {
           return i18n.t("policies.weImplementIndustryStandardSecurit");
+        }
+      },
+      {
+        get heading() {
+          return i18n.t("policies.appHeading");
+        },
+
+        get content() {
+          return i18n.t("policies.appText");
+        }
+      },
+      {
+        get heading() {
+          return i18n.t("policies.keepHeading");
+        },
+
+        get items() {
+          return [
+            i18n.t("policies.keepAccount"),
+            i18n.t("deleteAccountPage.kept1"),
+            i18n.t("policies.keepDelete")
+          ];
+        },
+
+        link: {
+          to: "/delete-account",
+
+          get label() {
+            return i18n.t("policies.howToDelete");
+          }
         }
       },
       {

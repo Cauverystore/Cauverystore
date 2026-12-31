@@ -46,7 +46,9 @@ class AccountDeletionServiceTest {
         auditService = mock(AuditService.class);
         service = new AccountDeletionService(userRepo, orderRepo, wishlistRepo, paymentMethodRepo,
                 preferencesRepo, notificationRepo, newsletterRepo, encoder, auditService,
-                org.mockito.Mockito.mock(MessagingService.class));
+                org.mockito.Mockito.mock(MessagingService.class),
+                mock(com.cauverystore.repository.AddressRepository.class),
+                mock(com.cauverystore.repository.CartRepository.class));
 
         user = new User();
         user.setId(42L);

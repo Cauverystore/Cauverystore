@@ -48,5 +48,6 @@ class SitemapIntegrationTest {
 
         assertFalse(xml.contains("/category/SitemapPending"), "pending products must not list their category");
         assertTrue(xml.contains("/category/SitemapApproved"));
+        assertTrue(xml.contains("/delete-account"));
     }
 }

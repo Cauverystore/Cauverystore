@@ -24,4 +24,10 @@ public interface AddressRepository extends JpaRepository<Address, Long> {
     Optional<Address> findByUserAndIsBillingTrue(User user);
     List<Address> findByActiveFlagFalse();
     void deleteByUserAndId(User user, Long id);
+
+    /** Removes the addresses no order points at; the ones on past orders belong to tax records. */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("DELETE FROM Address a WHERE a.user = :user "
+            + "AND a.id NOT IN (SELECT o.address.id FROM Order o WHERE o.address IS NOT NULL)")
+    int deleteUnusedByUser(@Param("user") User user);
 }
