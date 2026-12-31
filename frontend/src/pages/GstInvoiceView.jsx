@@ -219,6 +219,7 @@ const GstInvoiceView = () => {
               <div className="giv-party-box">
                 <h3>Seller (Supplier)</h3>
                 <div className="giv-party-name">{invoice.sellerLegalName || sellerConfig?.legalName || "Cauvery Store"}</div>
+                {invoice.sellerTradeName && <div className="giv-party-detail">Trade name: {invoice.sellerTradeName}</div>}
                 <div className="giv-party-detail">{invoice.sellerAddress || sellerConfig?.address || ""}</div>
                 <div className="giv-party-gstin">GSTIN: {invoice.sellerGstin || "-"}</div>
                 {sellerConfig?.stateName && <div className="giv-party-detail" style={{ marginTop: "0.2rem", fontSize: "0.78rem" }}>{sellerConfig.stateName} ({sellerConfig.stateCode})</div>}

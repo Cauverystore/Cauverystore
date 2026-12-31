@@ -728,6 +728,102 @@ class GstInvoiceServiceTest {
     }
 
     @Test
+    void updateConfiguration_keepsSavedFieldsTheFormDidNotSend() {
+        when(configRepo.save(any(GstConfiguration.class))).thenAnswer(i -> i.getArgument(0));
+        GstConfiguration stored = marketplaceConfig();
+        stored.setId(1L);
+        stored.setNodalAccountNumber("110000000151");
+        stored.setNodalIfsc("HDFC0001234");
+        stored.setGstnPassword("secret");
+        stored.setTcsRegistrationDate(java.time.LocalDate.of(2026, 12, 8));
+        when(configRepo.findById(1L)).thenReturn(Optional.of(stored));
+
+        Map<String, Object> result = gstService.updateConfiguration(Map.of("id", 1, "legalName", "A Proprietor",
+                "nodalIfsc", "", "nodalAccountMasked", "****0151"));
+
+        assertEquals("A Proprietor", stored.getLegalName());
+        assertEquals("110000000151", stored.getNodalAccountNumber(), "absent, so kept");
+        assertEquals("secret", stored.getGstnPassword(), "absent, so kept");
+        assertEquals(java.time.LocalDate.of(2026, 12, 8), stored.getTcsRegistrationDate());
+        assertEquals("", stored.getNodalIfsc(), "sent empty, so cleared");
+        assertFalse(result.toString().contains("secret"), "credentials are not echoed back");
+        verify(configRepo).save(stored);
+    }
+
+    @Test
+    void updateConfiguration_replacesThePanWhenTheGstinIsCorrected() {
+        when(configRepo.save(any(GstConfiguration.class))).thenAnswer(i -> i.getArgument(0));
+        GstConfiguration stored = marketplaceConfig();
+        stored.setId(1L);
+        stored.setGstin("33ZZZZZ9999Z1Z0");
+        stored.setPan("ZZZZZ9999Z");
+        when(configRepo.findById(1L)).thenReturn(Optional.of(stored));
+
+        gstService.updateConfiguration(Map.of("id", 1, "gstin", "33ABCDE1234F1Z7", "pan", "ZZZZZ9999Z"));
+
+        assertEquals("ABCDE1234F", stored.getPan());
+    }
+
+    @Test
+    void updateConfiguration_stillValidatesAndCreatesAFirstRegistration() {
+        when(configRepo.save(any(GstConfiguration.class))).thenAnswer(i -> i.getArgument(0));
+        when(configRepo.findByGstin("33ABCDE1234F1Z7")).thenReturn(Optional.empty());
+        Map<String, Object> first = new java.util.HashMap<>(Map.of("gstin", "33ABCDE1234F1Z7",
+                "legalName", "A Proprietor", "address", "12 Main Road, Tiruchirappalli, Tamil Nadu 620006"));
+        first.put("tcsRegistrationDate", null);
+        gstService.updateConfiguration(first);
+
+        first.put("address", "no pin");
+        assertThrows(IllegalArgumentException.class, () -> gstService.updateConfiguration(first));
+        verify(configRepo, times(1)).save(any(GstConfiguration.class));
+    }
+
+    @Test
+    void getConfigurations_showsTheEscrowAccountMasked() {
+        GstConfiguration stored = marketplaceConfig();
+        stored.setNodalAccountNumber("110000000151");
+        stored.setGstnPassword("secret");
+        when(configRepo.findByIsActiveTrue()).thenReturn(List.of(stored));
+
+        String shown = gstService.getConfigurations().toString();
+
+        assertTrue(shown.contains("****0151"));
+        assertFalse(shown.contains("110000000151"));
+        assertFalse(shown.contains("secret"));
+    }
+
+    @Test
+    void invoice_carriesTheTradeNameOnlyWhenItDiffersFromTheLegalName() throws Exception {
+        stubCommonRepos();
+        config.setTradeName("Cauvery Store");
+        GstInvoice inv = (GstInvoice) gstService.generateInvoiceFromOrder(1L, 1L, SELLER_GSTIN_TN).get("invoice");
+        assertEquals("Cauvery Store", inv.getSellerTradeName());
+
+        config.setTradeName("TEST SELLER PVT LTD");
+        GstInvoice same = (GstInvoice) gstService.generateInvoiceFromOrder(1L, 1L, SELLER_GSTIN_TN).get("invoice");
+        assertNull(same.getSellerTradeName());
+    }
+
+    @Test
+    void invoicePdf_printsTheTradeNameInTheSellerBox() throws Exception {
+        GstInvoice inv = fullInvoice(2);
+        inv.setSellerLegalName("A PROPRIETOR WITH A LONG NAME");
+        inv.setSellerTradeName("CAUVERY STORE");
+        inv.setSellerAddress("No 1, Some Garden, Some Garden Road, Some Locality, Coimbatore, Tamil Nadu - 641001");
+
+        byte[] pdf = gstService.generateInvoicePdf(77L);
+
+        com.lowagie.text.pdf.PdfReader reader = new com.lowagie.text.pdf.PdfReader(pdf);
+        try {
+            String text = new com.lowagie.text.pdf.parser.PdfTextExtractor(reader).getTextFromPage(1);
+            assertTrue(text.contains("Trade name: CAUVERY STORE"), text);
+            assertEquals(1, reader.getNumberOfPages());
+        } finally {
+            reader.close();
+        }
+    }
+
+    @Test
     void saveConfiguration_refusesWhatRule46NeedsOnEveryInvoice() {
         GstConfiguration noAddress = marketplaceConfig();
         noAddress.setAddress(" ");

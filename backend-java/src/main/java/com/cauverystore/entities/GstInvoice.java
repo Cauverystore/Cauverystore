@@ -191,6 +191,8 @@ public class GstInvoice {
     @Column(columnDefinition = "TEXT")
     private String sellerLegalName;
     @Column(columnDefinition = "TEXT")
+    private String sellerTradeName;
+    @Column(columnDefinition = "TEXT")
     private String sellerAddress;
     private Integer hsnDigits = 4;
     private String invoiceType = "B2C";
@@ -429,6 +431,8 @@ public class GstInvoice {
     public void setSupplyType(String supplyType) { this.supplyType = supplyType; }
     public String getSellerLegalName() { return sellerLegalName; }
     public void setSellerLegalName(String sellerLegalName) { this.sellerLegalName = sellerLegalName; }
+    public String getSellerTradeName() { return sellerTradeName; }
+    public void setSellerTradeName(String sellerTradeName) { this.sellerTradeName = sellerTradeName; }
     public String getSellerAddress() { return sellerAddress; }
     public void setSellerAddress(String sellerAddress) { this.sellerAddress = sellerAddress; }
     public Integer getHsnDigits() { return hsnDigits; }

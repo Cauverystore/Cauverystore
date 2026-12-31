@@ -248,6 +248,7 @@ const CustomerInvoice = () => {
               <div className="giv-party-box">
                 <h3>Seller (Supplier)</h3>
                 <div className="giv-party-name">{invoice.sellerLegalName || "Cauvery Store"}</div>
+                {invoice.sellerTradeName && <div className="giv-party-detail">Trade name: {invoice.sellerTradeName}</div>}
                 <div className="giv-party-detail">{invoice.sellerAddress || ""}</div>
                 <div className="giv-party-gstin">GSTIN: {invoice.sellerGstin}</div>
               </div>
