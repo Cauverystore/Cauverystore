@@ -13,6 +13,7 @@ import com.cauverystore.repository.GstRateMasterRepository;
 import com.cauverystore.repository.GstInvoiceRepository;
 import com.cauverystore.repository.HsnMasterRepository;
 import com.cauverystore.repository.ProductRepository;
+import com.cauverystore.repository.UserRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -47,6 +48,12 @@ public class GstComplianceReadinessService {
     private final GstRateMasterRepository rateRepo;
     private final SellerRegistrationRepository sellerRegRepo;
     private final GstnClient gstnClient;
+
+    /** Tells store staff from outside sellers. Optional so tests that build this by hand need not supply it. */
+    private UserRepository userRepo;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setUserRepository(UserRepository userRepo) { this.userRepo = userRepo; }
 
     public GstComplianceReadinessService(ProductRepository productRepo,
                                          HsnMasterRepository hsnRepo,
@@ -97,7 +104,7 @@ public class GstComplianceReadinessService {
         LocalDate today = LocalDate.now();
 
         for (Product p : productRepo.findAll()) {
-            if (!p.isActive() || !"published".equalsIgnoreCase(String.valueOf(p.getProductStatus()))) {
+            if (!isLive(p)) {
                 continue;
             }
             String hsn = p.getHsnCode();
@@ -137,6 +144,45 @@ public class GstComplianceReadinessService {
             }
         }
         return blockers;
+    }
+
+    private static boolean isLive(Product p) {
+        return p.isActive() && "published".equalsIgnoreCase(String.valueOf(p.getProductStatus()));
+    }
+
+    /**
+     * Whether anyone other than the store itself sells, or has sold, here.
+     *
+     * TCS and the escrow account exist only because of other sellers: section 52 collects tax on
+     * supplies made by others, and there is no one's money to hold when the goods are the
+     * store's own. Past invoices count as well as live products, because TCS already collected
+     * still has to be filed after the last such product is taken down.
+     */
+    private boolean sellsForOthers() {
+        SellerGstinResolver resolver = new SellerGstinResolver(configRepo, sellerRegRepo, userRepo);
+        return java.util.stream.Stream.concat(
+                        productRepo.findAll().stream().filter(GstComplianceReadinessService::isLive)
+                                .map(Product::getSellerId),
+                        invoiceRepo.findAll().stream().map(GstInvoice::getSellerId))
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .anyMatch(id -> !resolver.isStore(id));
+    }
+
+    /**
+     * Whether the registration belongs to a company, the only kind of business with a CIN.
+     *
+     * The fourth letter of a PAN says what its holder is: C is a company, P a person (so a
+     * proprietorship), F a firm or LLP. An unreadable PAN is treated as a company, so the
+     * question is asked rather than silently dropped.
+     */
+    private static boolean isCompany(GstConfiguration config) {
+        String pan = config.getPan();
+        if (isBlank(pan) && !isBlank(config.getGstin()) && config.getGstin().trim().length() == 15) {
+            pan = config.getGstin().trim().substring(2, 12);
+        }
+        return isBlank(pan) || pan.trim().length() != 10
+                || Character.toUpperCase(pan.trim().charAt(3)) == 'C';
     }
 
     /**
@@ -229,11 +275,9 @@ public class GstComplianceReadinessService {
         boolean ready = blockers.isEmpty() && marketplaceGaps.isEmpty();
         out.put("ready", ready);
         out.put("summary", ready
-                ? "Every live product resolves to a published rate and the marketplace's own "
-                  + "registration is complete."
-                : "Not compliant. " + blockers.size() + " live product(s) cannot be taxed correctly"
-                  + (marketplaceGaps.isEmpty() ? "" : " and the marketplace registration is incomplete")
-                  + ". Those products will refuse to sell until each is classified.");
+                ? productSummary(blockers.size()) + " The store's GST registration is complete."
+                : productSummary(blockers.size()) + (marketplaceGaps.isEmpty() ? ""
+                  : " The store's GST registration needs attention: see Marketplace registration below."));
         out.put("blockingProductCount", blockers.size());
         out.put("blockingProducts", blockers);
         out.put("marketplaceGaps", marketplaceGaps);
@@ -249,6 +293,18 @@ public class GstComplianceReadinessService {
         out.put("invoicesTaxedByFallback", badInvoices);
         out.put("irp", irpStatus());
         return out;
+    }
+
+    /** Leads with what is fine: "0 products cannot be taxed" read as "0 products are live". */
+    private String productSummary(int blocked) {
+        long live = productRepo.findAll().stream().filter(GstComplianceReadinessService::isLive).count();
+        if (live == 0) return "No products are live yet.";
+        if (blocked == 0) {
+            return live == 1 ? "The 1 live product can be taxed correctly."
+                    : "All " + live + " live products can be taxed correctly.";
+        }
+        return blocked + " of " + live + " live product" + (live == 1 ? "" : "s")
+                + " cannot be taxed correctly and will not sell until fixed. The list is below.";
     }
 
     /**
@@ -325,10 +381,12 @@ public class GstComplianceReadinessService {
                     "Re-enter it from the registration certificate.");
         }
 
+        boolean forOthers = sellsForOthers();
         String tcsGstin = config.resolveTcsGstin().orElse(null);
-        check(items, "tcsGstin", "TCS registration (s.52)", tcsGstin,
+        checkIf(forOthers, items, "tcsGstin", "TCS registration (s.52)", tcsGstin,
                 "GSTR-8 is filed under the TCS registration. Filed under the regular GSTIN it "
-                        + "is rejected, so TCS cannot be filed at all.");
+                        + "is rejected, so TCS cannot be filed at all.",
+                "Only needed when other sellers sell on this store.");
         if (tcsGstin != null && !GstComplianceUtil.isGstinChecksumValid(tcsGstin)) {
             fail(items, "tcsGstin", "TCS registration (s.52)", mask(tcsGstin),
                     "Fails its check digit - GSTR-8 would be filed under a number that does not "
@@ -340,11 +398,13 @@ public class GstComplianceReadinessService {
         check(items, "address", "Registered address", config.getAddress(),
                 "Rule 46 requires the supplier's address on every tax invoice.");
         check(items, "pan", "PAN", config.getPan(), "Printed on the marketplace's own invoices.");
-        check(items, "cin", "CIN", config.getCin(),
-                "The MCA corporate identity number, printed on the marketplace's invoices.");
-        check(items, "nodalAccountNumber", "Nodal escrow account", config.getNodalAccountNumber(),
+        checkIf(isCompany(config), items, "cin", "CIN", config.getCin(),
+                "The MCA corporate identity number, printed on the marketplace's invoices.",
+                "Only companies have a CIN. The PAN shows this business is not one.");
+        checkIf(forOthers, items, "nodalAccountNumber", "Nodal escrow account", config.getNodalAccountNumber(),
                 "Money collected for sellers is held, not owned. Settlement cannot be reconciled "
-                        + "without a separate account for it.");
+                        + "without a separate account for it.",
+                "Only needed when other sellers sell on this store.");
 
         // Cross-checks: fields that are individually filled in and cannot all be true at once.
         if (!isBlank(gstin) && !isBlank(config.getStateCode())
@@ -363,7 +423,8 @@ public class GstComplianceReadinessService {
                     "Check both against the registration certificate.");
         }
 
-        long missing = items.stream().filter(i -> !"OK".equals(i.get("status"))).count();
+        long missing = items.stream()
+                .filter(i -> !"OK".equals(i.get("status")) && !"NOT_NEEDED".equals(i.get("status"))).count();
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("configured", true);
         out.put("items", items);
@@ -388,6 +449,16 @@ public class GstComplianceReadinessService {
         item.put("value", isBlank(value) ? null : mask(value));
         item.put("why", why);
         items.add(item);
+    }
+
+    /** As check, except that an empty field this business does not need is said to be just that. */
+    private void checkIf(boolean needed, List<Map<String, Object>> items, String field, String label,
+                         String value, String why, String whyNot) {
+        check(items, field, label, value, why);
+        if (needed || !isBlank(value)) return;
+        Map<String, Object> item = items.get(items.size() - 1);
+        item.put("status", "NOT_NEEDED");
+        item.put("why", whyNot);
     }
 
     /** Replaces an earlier OK for the same field - a populated wrong value is not done. */
@@ -426,14 +497,15 @@ public class GstComplianceReadinessService {
         if (isBlank(config.getGstin())) {
             gaps.add("The marketplace has no GSTIN.");
         }
-        if (config.resolveTcsGstin().isEmpty()) {
+        boolean forOthers = sellsForOthers();
+        if (forOthers && config.resolveTcsGstin().isEmpty()) {
             gaps.add("No separate s.52 TCS registration. GSTR-8 filed under the regular GSTIN "
                     + "is rejected, so TCS cannot be filed at all.");
         }
-        if (isBlank(config.getCin())) {
+        if (isCompany(config) && isBlank(config.getCin())) {
             gaps.add("No CIN recorded for the marketplace entity.");
         }
-        if (isBlank(config.getNodalAccountNumber())) {
+        if (forOthers && isBlank(config.getNodalAccountNumber())) {
             gaps.add("No nodal escrow account. Money collected for sellers is held rather than "
                     + "owned, and settlement cannot be reconciled without it.");
         }
