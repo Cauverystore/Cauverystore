@@ -748,7 +748,7 @@
     "howDoIUpdateMy": "How do I update my profile?",
     "logInAndVisitThe": "Log in and visit the Profile section. You can edit your name, email, phone number, and saved addresses.",
     "canIDeleteMyAccount": "Can I delete my account?",
-    "yesPleaseContactOurSupport": "Yes, please contact our support team at support@cauverystore.in to request account deletion.",
+    "yesPleaseContactOurSupport": "Yes. Sign in, open your profile, choose Preferences and scroll down to Delete account. In the app, go to Account and tap Delete my account. If you can't sign in, email support@cauverystore.in.",
     "upiCreditAndDebitCards": "UPI, credit and debit cards, net banking and wallets, all through Razorpay.",
     "isMyPaymentInformationSecure": "Is my payment information secure?",
     "absolutelyAllPaymentsAreProcessed": "Absolutely. All payments are processed through Razorpay with bank-grade encryption. We do not store your payment details.",
@@ -1001,7 +1001,13 @@
     "forAnyDeliveryQuestionEmail": "For any delivery question, email support@cauverystore.in with your order number. Our support team is available Monday to Saturday, 9 AM to 6 PM.",
     "understandHowWeHandleYour": "Understand how we handle your data, your rights, and our commitments to you.",
     "lastUpdated": "Last updated:",
-    "ifYouHaveAnyQuestions": "If you have any questions about our policies, please contact us at"
+    "ifYouHaveAnyQuestions": "If you have any questions about our policies, please contact us at",
+    "appHeading": "The Cauvery Store App",
+    "appText": "The Cauvery Store app uses the same account and collects the same information as the website. It does not ask for access to your camera, microphone, location, contacts or photos, and it has no advertising or analytics tools. Your sign-in is stored in encrypted form on your phone and is removed when you sign out.",
+    "keepHeading": "How Long We Keep Information",
+    "keepAccount": "Account details are kept until you delete your account",
+    "keepDelete": "When you delete your account, your personal details are removed straight away. The account deletion page lists what is deleted and what is kept",
+    "howToDelete": "How to delete your account"
   },
   "productDetails": {
     "addedToYourCart": "Added to your cart",
@@ -1683,5 +1689,30 @@
     "gstinNeeded": "A bill-to / ship-to order needs the buyer's GSTIN.",
     "consigneeNeeded": "Please tell us who is receiving the goods (their name and address).",
     "outsideDeliveryArea": "For now we deliver only within Tamil Nadu. Please use a Tamil Nadu delivery address."
+  },
+  "deleteAccountPage": {
+    "title": "Delete your Cauvery Store account",
+    "intro": "For customers of the Cauvery Store website and the Cauvery Store app. You can delete your account yourself, or ask us to do it.",
+    "onWebsite": "On the website",
+    "web1": "Sign in, open your profile and choose {{tab}}.",
+    "web2": "Scroll down to {{heading}}.",
+    "web3": "Enter your password, type DELETE and press {{button}}. If you signed up with Google, leave the password empty.",
+    "goToAccount": "Go to my account",
+    "inApp": "In the app",
+    "app1": "Open the Cauvery Store app, sign in and go to Account.",
+    "app2": "Tap Delete my account, enter your password, type DELETE and confirm.",
+    "byEmail": "If you can't sign in",
+    "emailText": "Email us from the address on your account, with the subject Delete my account. We may ask you to confirm that the account is yours. Seller accounts are also closed this way.",
+    "when": "When you can delete it",
+    "whenText": "All your orders must be finished, and 30 days must have passed since your last order. This leaves time for returns and refunds. After that, deletion happens straight away and cannot be undone.",
+    "removed": "What is deleted",
+    "removed1": "Your name, email address, phone number, profile picture and password",
+    "removed2": "Saved payment methods, wishlist, cart, preferences and notifications",
+    "removed3": "Saved addresses that were never used for an order",
+    "removed4": "Chat messages linked to your account, and your newsletter sign-up",
+    "kept": "What is kept, and why",
+    "kept1": "Orders, invoices, returns, refunds and the delivery addresses used for them. Tax law requires us to keep these for at least 72 months after the due date of the annual return for that year",
+    "kept2": "Support requests, feedback, reviews and questions you sent us, and security records such as sign-ins. Email us if you want these removed too; we will keep only what the law requires",
+    "kept3": "Backup copies, which can still hold your details for about 30 days after deletion"
   }
 }

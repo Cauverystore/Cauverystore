@@ -10,7 +10,7 @@ const SITE = "https://cauverystore.in";
 // /privacy-policy (not /policies, whose canonical is /privacy-policy) and no /offers while it is empty.
 // Product pages are left out on purpose: the sitemap lists a product only in the languages that have a
 // published translation, and it carries those hreflang links, so the page must not claim more than that.
-const ALTERNATE_OK = /^\/($|products$|category\/[^/]+$|about$|faq$|contact$|privacy-policy$|terms-and-conditions$|shipping-policy$|refund-policy$)/;
+const ALTERNATE_OK = /^\/($|products$|category\/[^/]+$|about$|faq$|contact$|privacy-policy$|delete-account$|terms-and-conditions$|shipping-policy$|refund-policy$)/;
 
 // Sign-in, account, cart and dashboard pages: nothing for a search engine to show, and several of them
 // render the homepage's title, so Google reports them as soft 404s or duplicates of the homepage.

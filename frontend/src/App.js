@@ -134,6 +134,7 @@ const ReturnOrder = lazy(() => import("./pages/ReturnOrder"));
 const FAQ = lazy(() => import("./pages/HelpCenter"));
 const HelpCenter = lazy(() => import("./pages/HelpCenter"));
 const Policies = lazy(() => import("./pages/Policies"));
+const DeleteAccount = lazy(() => import("./pages/DeleteAccount"));
 const MyTickets = lazy(() => import("./pages/MyTickets"));
 const PaymentMethods = lazy(() => import("./pages/PaymentMethods"));
 const AdminBanners = lazy(() => import("./admin/banners/AdminBanners"));
@@ -228,6 +229,7 @@ function App() {
             <Route path="/terms-and-conditions" element={<Policies tab="terms" />} />
             <Route path="/shipping-policy" element={<Policies tab="shipping" />} />
             <Route path="/refund-policy" element={<RefundPolicy />} />
+            <Route path="/delete-account" element={<DeleteAccount />} />
             <Route path="/contact" element={<ContactUs />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />

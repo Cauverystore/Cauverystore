@@ -108,6 +108,7 @@ const Footer = () => {
             <Link to="/shipping-policy" style={{ color: "#B9D6DB", textDecoration: "none", fontSize: "0.85rem" }}>{t("footer.shipping")}</Link>
             <Link to="/terms-and-conditions" style={{ color: "#B9D6DB", textDecoration: "none", fontSize: "0.85rem" }}>{t("footer.terms")}</Link>
             <Link to="/privacy-policy" style={{ color: "#B9D6DB", textDecoration: "none", fontSize: "0.85rem" }}>{t("footer.privacy")}</Link>
+            <Link to="/delete-account" style={{ color: "#B9D6DB", textDecoration: "none", fontSize: "0.85rem" }}>{t("profile.deleteAccount")}</Link>
             <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_COOKIE_SETTINGS))} style={{ color: "#B9D6DB", background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer", fontSize: "0.85rem", fontFamily: "inherit" }}>{t("footer.cookies")}</button>
           </div>
         </div>

@@ -4,6 +4,8 @@ import com.cauverystore.entities.Notification;
 import com.cauverystore.entities.Order;
 import com.cauverystore.entities.Role;
 import com.cauverystore.entities.User;
+import com.cauverystore.repository.AddressRepository;
+import com.cauverystore.repository.CartRepository;
 import com.cauverystore.repository.NewsletterSubscriptionRepository;
 import com.cauverystore.repository.NotificationRepository;
 import com.cauverystore.repository.OrderRepository;
@@ -30,10 +32,11 @@ import java.util.Set;
  * <h2>Delete vs. keep</h2>
  *
  * Personal details and anything only the shopper needs are removed or blanked: name, e-mail,
- * phone, profile picture, saved payment methods, wishlist, preferences, notifications, website
- * chat messages and the newsletter sign-up. The row in {@code users} stays, anonymised and locked, because orders,
+ * phone, profile picture, saved payment methods, wishlist, cart, addresses no order used,
+ * preferences, notifications, chat messages and the newsletter sign-up. The row in {@code users} stays, anonymised and locked, because orders,
  * GST invoices, returns and refunds point at it and tax law requires those records to be kept.
- * The delivery addresses attached to past orders are kept for the same reason.
+ * The delivery addresses attached to past orders are kept for the same reason. The website's
+ * /delete-account page and privacy policy tell shoppers all this: change them together.
  *
  * <h2>Who and when</h2>
  *
@@ -81,6 +84,8 @@ public class AccountDeletionService {
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
     private final MessagingService messagingService;
+    private final AddressRepository addressRepo;
+    private final CartRepository cartRepo;
 
     public AccountDeletionService(UserRepository userRepo,
                                   OrderRepository orderRepo,
@@ -91,7 +96,9 @@ public class AccountDeletionService {
                                   NewsletterSubscriptionRepository newsletterRepo,
                                   PasswordEncoder passwordEncoder,
                                   AuditService auditService,
-                                  MessagingService messagingService) {
+                                  MessagingService messagingService,
+                                  AddressRepository addressRepo,
+                                  CartRepository cartRepo) {
         this.userRepo = userRepo;
         this.orderRepo = orderRepo;
         this.wishlistRepo = wishlistRepo;
@@ -102,6 +109,8 @@ public class AccountDeletionService {
         this.passwordEncoder = passwordEncoder;
         this.auditService = auditService;
         this.messagingService = messagingService;
+        this.addressRepo = addressRepo;
+        this.cartRepo = cartRepo;
     }
 
     @Transactional
@@ -158,6 +167,9 @@ public class AccountDeletionService {
         List<Notification> notifications = notificationRepo.findByUserIdOrderByCreatedAtDesc(id);
         notificationRepo.deleteAll(notifications);
         messagingService.deleteForUser(id);
+        cartRepo.deleteItemsByUser(user);
+        cartRepo.deleteCartByUser(user);
+        addressRepo.deleteUnusedByUser(user);
         if (oldEmail != null) {
             newsletterRepo.findByEmail(oldEmail).ifPresent(newsletterRepo::delete);
         }
