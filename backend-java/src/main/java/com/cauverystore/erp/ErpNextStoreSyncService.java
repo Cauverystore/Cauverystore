@@ -2,6 +2,7 @@ package com.cauverystore.erp;
 
 import com.cauverystore.entities.*;
 import com.cauverystore.repository.*;
+import com.cauverystore.service.ProductService;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -708,6 +709,7 @@ public class ErpNextStoreSyncService {
      * Brings the ERP's stock count in line with the website's, which is where stock is kept up to
      * date (orders, returns and manual changes all happen there). Only when documents are being
      * submitted: draft invoices do not move stock, so aligning against them would count twice.
+     * Products not on sale are left out.
      */
     public Map<String, Object> alignStock() {
         Map<String, Object> result = new LinkedHashMap<>();
@@ -723,6 +725,8 @@ public class ErpNextStoreSyncService {
         Set<Long> excluded = excludedProductIds();
         for (Product p : products.findAll()) {
             if (!isStore(p.getSellerId(), store) || excluded.contains(p.getId())) continue;
+            // A draft or hidden listing may carry a made-up count; booking it would invent stock value.
+            if (!ProductService.isAvailableToShoppers(p)) continue;
             ErpSyncRecord r = records.findByEntityTypeAndEntityId(ErpSyncRecord.ITEM, p.getId()).orElse(null);
             if (r == null || !ErpSyncRecord.SYNCED.equals(r.getStatus())) continue;
             int site = Math.max(0, p.getStock() == null ? 0 : p.getStock());
@@ -838,6 +842,10 @@ public class ErpNextStoreSyncService {
                                         Map<String, Product> byName, boolean noStock) {
         Product product = productName == null ? null : byName.get(productName.trim().toLowerCase());
         if (product == null && billDescription != null) product = byName.get(billDescription.trim().toLowerCase());
+        // A size is written after the name: "T-Shirt (Size: XL)" is still the T-shirt.
+        if (product == null && productName != null) {
+            product = byName.get(productName.trim().toLowerCase().replaceFirst("\\s*\\([^()]*\\)$", ""));
+        }
         double taxable = nz(taxableValue);
         Map<String, Object> row = new LinkedHashMap<>();
         if (product != null) {

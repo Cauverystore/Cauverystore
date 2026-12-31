@@ -644,6 +644,22 @@ class ErpNextStoreSyncServiceTest {
     }
 
     @Test
+    void aReturnedSizeIsMatchedToItsProduct() {
+        itemAlreadySynced(shirt);
+        invoiceSynced(1);
+        CreditNote cn = creditNote("RETURN");
+        cn.getItems().get(0).setProductName("Cotton Shirt (Size: XL)");
+        when(creditNotes.findAll()).thenReturn(List.of(cn));
+        when(erp.create(eq("Sales Invoice"), anyMap())).thenReturn(doc("SINV-RET-3", 0, -525.0));
+
+        service.syncAll(false);
+
+        List<Map<String, Object>> items = (List<Map<String, Object>>) created("Sales Invoice").get("items");
+        assertEquals(records.findByEntityTypeAndEntityId(ErpSyncRecord.ITEM, shirt.getId()).orElseThrow().getErpDocName(),
+                items.get(0).get("item_code"));
+    }
+
+    @Test
     void aPriceAdjustmentMovesNoStock() {
         itemAlreadySynced(shirt);
         invoiceSynced(1);
@@ -748,6 +764,16 @@ class ErpNextStoreSyncServiceTest {
         List<Map<String, Object>> rows = (List<Map<String, Object>>) reco.get("items");
         assertEquals(10, rows.get(0).get("qty"));
         verify(erp).submit("Stock Reconciliation", "MAT-RECO-1");
+    }
+
+    @Test
+    void stockOfAProductNotOnSaleIsNotBooked() {
+        itemAlreadySynced(shirt);
+        shirt.setApprovalStatus("pending");
+        when(products.findAll()).thenReturn(List.of(shirt));
+
+        assertEquals(0, service.alignStock().get("itemsChanged"));
+        verify(erp, never()).create(eq("Stock Reconciliation"), anyMap());
     }
 
     @Test
