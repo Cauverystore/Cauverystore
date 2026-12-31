@@ -559,6 +559,16 @@ public class EmailService {
         send(to, title, wrapBranded(body));
     }
 
+    /** Something the store owner should know or do. Carries no customer details. */
+    public void sendOwnerAlert(String to, String title, String message, String adminPath, String button) {
+        String body = "<h2 style='color:" + TEAL + ";margin-top:0;'>" + escape(title) + "</h2>"
+                + "<p style='color:#4b5563;font-size:14px;'>" + escape(message) + "</p>"
+                + "<div style='text-align:center;margin:20px 0;'>"
+                + "<a href='https://cauverystore.in" + adminPath + "' style='background:" + TEAL
+                + ";color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;'>" + escape(button) + "</a></div>";
+        send(to, title, wrapBranded(body));
+    }
+
     /** A product the stock and price watcher hid because it needs a person's decision. */
     public void sendWatcherAlert(String to, String title, String message) {
         String body = "<h2 style='color:" + TEAL + ";margin-top:0;'>" + escape(title) + "</h2>"

@@ -29,6 +29,10 @@ public class InventoryService {
         this.movements = movements;
     }
 
+    /** Lets StockAlertService email the owner once the order is saved; null only in unit tests. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    org.springframework.context.ApplicationEventPublisher events;
+
     // An order line for a chosen size takes stock from that size AND from the product's total,
     // which is what the storefront shows as "in stock" / "only N left".
     // Returns the history row, so the caller can label it once the order has a number.
@@ -42,8 +46,14 @@ public class InventoryService {
             }
         }
         takeFromProduct(product, qty);
-        return movements.record(product, variant, StockMovementService.OUT, qty, balance(product, variant),
+        Integer left = balance(product, variant);
+        Long movementId = movements.record(product, variant, StockMovementService.OUT, qty, left,
                 "ORDER", null, "Sold").getId();
+        if (events != null && left != null) {
+            events.publishEvent(new StockSoldEvent(product.getId(), product.getName(),
+                    variant != null ? variant.getVariantValue() : null, left));
+        }
+        return movementId;
     }
 
     @Transactional
