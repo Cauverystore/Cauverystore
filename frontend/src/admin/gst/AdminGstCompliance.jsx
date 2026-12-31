@@ -146,7 +146,9 @@ const AdminGstCompliance = () => {
         marginBottom: "1.5rem",
       }}>
         <div style={{ fontWeight: 700, fontSize: "1.05rem", color: ready ? "#15803d" : "#92400e" }}>
-          {ready ? "Ready to charge tax correctly" : "Not ready"}
+          {ready ? "Ready to charge tax correctly"
+            : blockers.length > 0 ? "Some products cannot be sold yet"
+            : "Products are fine. Registration needs attention"}
         </div>
         <p style={{ margin: "6px 0 0", fontSize: "0.88rem", color: "#374151" }}>
           {readiness?.summary}
@@ -232,13 +234,14 @@ const AdminGstCompliance = () => {
               {identityItems.map((it) => {
                 const ok = it.status === "OK";
                 const invalid = it.status === "INVALID";
+                const notNeeded = it.status === "NOT_NEEDED";
                 return (
                   <div key={it.field} style={{ display: "flex", gap: "0.6rem", alignItems: "flex-start" }}>
                     <span style={{
                       flexShrink: 0, width: "1.1rem", textAlign: "center", fontWeight: 700,
-                      color: ok ? "#00788C" : invalid ? "#B91C1C" : "#92400E",
+                      color: ok ? "#00788C" : invalid ? "#B91C1C" : notNeeded ? "#6b7280" : "#92400E",
                     }}>
-                      {ok ? "✓" : invalid ? "✗" : "•"}
+                      {ok ? "✓" : invalid ? "✗" : notNeeded ? "–" : "•"}
                     </span>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: "0.87rem", fontWeight: 600, color: "#111827" }}>
@@ -249,8 +252,8 @@ const AdminGstCompliance = () => {
                           </span>
                         )}
                         {!ok && (
-                          <span style={{ fontWeight: 600, color: invalid ? "#B91C1C" : "#92400E", marginLeft: "0.5rem", fontSize: "0.78rem" }}>
-                            {invalid ? "invalid" : "not set"}
+                          <span style={{ fontWeight: 600, color: invalid ? "#B91C1C" : notNeeded ? "#6b7280" : "#92400E", marginLeft: "0.5rem", fontSize: "0.78rem" }}>
+                            {invalid ? "invalid" : notNeeded ? "not needed" : "not set"}
                           </span>
                         )}
                       </div>
@@ -300,12 +303,14 @@ const AdminGstCompliance = () => {
             <input name="tcsGstin" value={form.tcsGstin || ""} onChange={change} style={inp} />
             <span style={hint}>
               A <strong>separate</strong> registration from the one above. GSTR-8 filed under the
-              regular GSTIN is rejected, so TCS cannot be filed without it.
+              regular GSTIN is rejected, so TCS cannot be filed without it. Needed only when other
+              sellers sell on this store.
             </span>
           </div>
           <div>
             <label style={lbl}>CIN</label>
             <input name="cin" value={form.cin || ""} onChange={change} style={inp} placeholder="U52100TN2025PTC167842" />
+            <span style={hint}>Companies only. Leave blank for a proprietorship, partnership or LLP.</span>
           </div>
           <div>
             <label style={lbl}>PAN</label>

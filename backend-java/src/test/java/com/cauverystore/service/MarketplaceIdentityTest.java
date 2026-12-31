@@ -66,6 +66,86 @@ class MarketplaceIdentityTest {
         return c;
     }
 
+    /** A live product belonging to somebody who is not the store, or to the store itself. */
+    private void liveProductOf(Long sellerId) {
+        com.cauverystore.entities.Product p = new com.cauverystore.entities.Product();
+        p.setId(1L);
+        p.setName("T-shirt");
+        p.setActive(true);
+        p.setProductStatus("published");
+        p.setHsnCode("610910");
+        p.setGstRateSelectionId(1L);
+        p.setSellerId(sellerId);
+        when(hsnRepo.existsById("610910")).thenReturn(true);
+        when(productRepo.findAll()).thenReturn(List.of(p));
+    }
+
+    /** A proprietor: the P in the PAN. No CIN, TCS registration or escrow account. */
+    private GstConfiguration proprietor() {
+        GstConfiguration c = new GstConfiguration();
+        c.setGstin("33AAAPA1234A1Z0");
+        c.setStateCode("33");
+        c.setLegalName("A Proprietor");
+        c.setAddress("Registered address");
+        c.setPan("AAAPA1234A");
+        return c;
+    }
+
+    @Test
+    void aProprietorSellingOnlyTheStoresOwnGoodsNeedsNoCinTcsOrEscrow() {
+        SellerGstinResolver.setStoreSellerIds(java.util.Set.of(46L));
+        try {
+            liveProductOf(46L);
+            Map<String, Object> out = identityOf(proprietor());
+
+            for (String f : List.of("cin", "tcsGstin", "nodalAccountNumber")) {
+                assertEquals("NOT_NEEDED", item(out, f).get("status"), f);
+            }
+            assertEquals(0L, out.get("outstanding"));
+            assertEquals(true, out.get("readyToFile"));
+
+            Map<String, Object> readiness = service.readiness();
+            assertEquals(true, readiness.get("ready"));
+            assertEquals("The 1 live product can be taxed correctly. The store's GST registration is complete.",
+                    readiness.get("summary"));
+        } finally {
+            SellerGstinResolver.setStoreSellerIds(java.util.Set.of());
+        }
+    }
+
+    @Test
+    void anotherSellersLiveProductMakesTcsAndEscrowNecessary() {
+        liveProductOf(99L);
+        Map<String, Object> out = identityOf(proprietor());
+
+        assertEquals("NOT_NEEDED", item(out, "cin").get("status"));
+        assertEquals("MISSING", item(out, "tcsGstin").get("status"));
+        assertEquals("MISSING", item(out, "nodalAccountNumber").get("status"));
+
+        Map<String, Object> readiness = service.readiness();
+        assertEquals(false, readiness.get("ready"));
+        assertEquals("The 1 live product can be taxed correctly. The store's GST registration needs "
+                + "attention: see Marketplace registration below.", readiness.get("summary"));
+    }
+
+    @Test
+    void aPastInvoiceForAnotherSellerStillNeedsTheTcsRegistration() {
+        com.cauverystore.entities.GstInvoice inv = new com.cauverystore.entities.GstInvoice();
+        inv.setSellerId(99L);
+        when(invoiceRepo.findAll()).thenReturn(List.of(inv));
+
+        assertEquals("MISSING", item(identityOf(proprietor()), "tcsGstin").get("status"));
+    }
+
+    @Test
+    void aCompanyStillNeedsItsCin() {
+        GstConfiguration c = complete();
+        c.setPan("AAACA1234A");
+        c.setCin(null);
+
+        assertEquals("MISSING", item(identityOf(c), "cin").get("status"));
+    }
+
     private Map<String, Object> identityOf(GstConfiguration c) {
         when(configRepo.findAll()).thenReturn(c == null ? List.of() : List.of(c));
         return service.marketplaceIdentity();
@@ -109,6 +189,7 @@ class MarketplaceIdentityTest {
         GstConfiguration c = complete();
         c.setTcsGstin(null);
         c.setGstin(null);
+        liveProductOf(99L);
 
         Map<String, Object> out = identityOf(c);
 
@@ -124,6 +205,7 @@ class MarketplaceIdentityTest {
         // screen that accepted it would say ready and then fail at filing.
         GstConfiguration c = complete();
         c.setTcsGstin(c.getGstin());
+        liveProductOf(99L);
 
         Map<String, Object> out = identityOf(c);
 
