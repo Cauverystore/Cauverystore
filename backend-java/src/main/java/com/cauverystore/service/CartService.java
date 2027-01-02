@@ -27,7 +27,7 @@ public interface CartService {
 
     Map<String, Object> getCartWithDetails(User user);
 
-    List<Map<String, Object>> getFrequentlyBoughtTogether(User user);
+    List<Product> getCartSuggestions(User user);
 
     Map<String, Object> getCartWithDetails(String authHeader);
 
