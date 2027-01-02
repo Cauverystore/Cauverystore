@@ -36,7 +36,7 @@
     "mondayToSaturday9Am": "Monday to Saturday, 9 AM to 6 PM",
     "weCouldnTAddThat": "We couldn't add that to your cart. Please try again.",
     "cauveryStoreOnlineShoppingIn": "Cauvery Store | Online Shopping in India",
-    "shopOnlineAtCauveryStore": "Shop electronics, fashion, home & kitchen and more at Cauvery Store. Pay by UPI, card or wallet. 7-day returns.",
+    "shopOnlineAtCauveryStore": "Shop plain round neck and polo T-shirts online at Cauvery Store. Delivery across India. Pay by UPI, card or wallet. 7-day returns.",
     "onlineShopping": "Online shopping,",
     "delivered": "delivered",
     "freeDeliveryOnOrdersOf": "Delivery charge by parcel weight, shown before you pay, and 7-day returns.",
@@ -1034,7 +1034,7 @@
   "productList": {
     "allProductsCauveryStore": "All Products | Cauvery Store",
     "allProductsHeading": "All Products",
-    "metaDescription": "Browse electronics, fashion, home & kitchen, books and sports at Cauvery Store. 7-day returns.",
+    "metaDescription": "See all products at Cauvery Store, including round neck and polo T-shirts. Delivery across India. 7-day returns.",
     "allCategories": "All Categories",
     "sortBy": "Sort By",
     "sortProducts": "Sort products",
@@ -1504,7 +1504,7 @@
     "chatNoUnderstand": "Sorry, I didn't understand that.",
     "quantityOf": "Quantity of {{name}}",
     "appTitle": "Cauvery Store - Online Shopping in India",
-    "appDesc": "Shop electronics, fashion, home & kitchen and more at Cauvery Store. Pay by UPI, card or wallet. 7-day returns.",
+    "appDesc": "Shop plain round neck and polo T-shirts online at Cauvery Store. Delivery across India. Pay by UPI, card or wallet. 7-day returns.",
     "appOgDesc": "Online shopping in India, delivered to your door."
   },
   "categorySeo": {
