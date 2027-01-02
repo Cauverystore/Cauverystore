@@ -173,4 +173,42 @@ class CartTaxResilienceTest {
         assertTrue(untaxable(details).isEmpty());
         verify(gstRateResolver, never()).resolve(any(), anyBoolean(), any(), anyDouble());
     }
+
+    @Test
+    void suggestionsCarryTheStockPhotosAndSizesTheCardNeeds() {
+        // Sent with only a name and price, every suggestion showed as out of stock with no photo.
+        add(1L, "White T-shirt", 450.0, 1);
+        Product other = new Product();
+        other.setId(2L);
+        other.setName("Black T-shirt");
+        other.setPrice(450.0);
+        other.setStock(10);
+        other.setActive(true);
+        com.cauverystore.entities.ProductImage photo = new com.cauverystore.entities.ProductImage();
+        photo.setUrl("https://example.test/black.webp");
+        other.setImages(List.of(photo));
+        com.cauverystore.entities.ProductVariant size = new com.cauverystore.entities.ProductVariant();
+        size.setVariantValue("XL");
+        other.setVariants(List.of(size));
+        when(productRepo.findByActiveTrue()).thenReturn(List.of(other));
+
+        List<Product> suggestions = service.getCartSuggestions(user);
+
+        assertEquals(1, suggestions.size());
+        assertEquals(10, suggestions.get(0).getStock());
+        assertEquals(1, suggestions.get(0).getImages().size());
+        assertEquals("XL", suggestions.get(0).getVariants().get(0).getVariantValue());
+    }
+
+    @Test
+    void shouldNotPromiseADeliveryDateNobodyWorkedOut() {
+        add(1L, "White T-shirt", 450.0, 1);
+        when(gstRateResolver.resolve(any(), anyBoolean(), any(), anyDouble()))
+                .thenThrow(new GstRateResolver.GstRateUnresolvedException("no HSN code"));
+
+        Map<String, Object> details = service.getCartWithDetails(user);
+
+        assertFalse(details.containsKey("deliveryDate"));
+        assertFalse(((Map<?, ?>) ((List<?>) details.get("items")).get(0)).containsKey("deliveryEstimate"));
+    }
 }

@@ -44,6 +44,12 @@ const Cart = () => {
 
   useEffect(() => { fetchCart(); }, [fetchCart]);
 
+  // After a change: reload the cart and tell the header to update its item count.
+  const refreshCart = async () => {
+    await fetchCart();
+    window.dispatchEvent(new Event("cart:updated"));
+  };
+
   useEffect(() => {
     if (cart?.items?.length) {
       trackEvent("view_cart", { currency: "INR", value: cart.subtotal || 0, items: cart.items });
@@ -72,7 +78,7 @@ const Cart = () => {
     setError(null);
     try {
       await api.post(`/api/cart/update-quantity/${itemId}?quantity=${qty}`);
-      await fetchCart();
+      await refreshCart();
     } catch (err) {
                 void err;
       setError(t("cart.weCouldnTUpdateThe"));
@@ -86,7 +92,7 @@ const Cart = () => {
     setError(null);
     try {
       await api.delete(`/api/cart/remove/${itemId}`);
-      await fetchCart();
+      await refreshCart();
     } catch (err) {
                 void err;
       setError(t("cart.weCouldnTRemoveThat"));
@@ -101,7 +107,7 @@ const Cart = () => {
     setSuccessMsg(null);
     try {
       await api.post(`/api/cart/save-for-later/${itemId}`);
-      await fetchCart();
+      await refreshCart();
       setSuccessMsg(i18n.t("msgs.savedForLater"));
     } catch (err) {
                 void err;
@@ -131,7 +137,7 @@ const Cart = () => {
     setSuccessMsg(null);
     try {
       await api.post(`/api/cart/move-to-cart/${itemId}`);
-      await fetchCart();
+      await refreshCart();
       setSuccessMsg(i18n.t("msgs.movedBack"));
     } catch (err) {
                 void err;
@@ -146,7 +152,7 @@ const Cart = () => {
     setError(null);
     try {
       await api.post(`/api/cart/add?productId=${productId}&quantity=1`);
-      await fetchCart();
+      await refreshCart();
     } catch (err) {
                 void err;
       setError(t("cart.weCouldnTAddThat"));
@@ -300,7 +306,16 @@ const Cart = () => {
             const image = product.image || product.images?.[0] || "";
             const qty = item.quantity || 1;
             const lineTotal = price * qty;
-            const deliveryEst = item.deliveryEstimate || cart?.deliveryDate || i18n.t("msgs.deliveryUsually");
+            const deliveryEst = i18n.t("msgs.deliveryUsually");
+            const isSizeVariant = /size/i.test(item.variant?.type || "");
+            // Only what is known about the product; an empty detail is left out.
+            const attrs = [
+              [t("filters.brand"), product.brand],
+              [t("cart.color"), product.color],
+              [t("cart.size"), isSizeVariant ? item.variant.value : product.size],
+              [t("cart.material"), product.material],
+              [t("cart.weight"), product.weight ? `${product.weight} kg` : ""],
+            ].filter(([, value]) => value);
 
             return (
               <div key={itemId} className="cart-item">
@@ -311,13 +326,11 @@ const Cart = () => {
                   {product.brand && <div className="cart-item-brand">{product.brand}</div>}
                   <div className="cart-item-title">{product.name || t("cart.product")}</div>
                   <div className="cart-item-attrs">
-                    <div className="cart-item-attr"><span className="cart-item-attr-label">{t("filters.brand")}</span><span className="cart-item-attr-value">{product.brand || t("cart.notSpecified")}</span></div>
-                    <div className="cart-item-attr"><span className="cart-item-attr-label">{t("cart.color")}</span><span className="cart-item-attr-value">{product.color || t("cart.notSpecified")}</span></div>
-                    <div className="cart-item-attr"><span className="cart-item-attr-label">{t("cart.size")}</span><span className="cart-item-attr-value">{(/size/i.test(item.variant?.type || "") ? item.variant.value : product.size) || t("cart.notSpecified")}</span></div>
-                    <div className="cart-item-attr"><span className="cart-item-attr-label">{t("cart.material")}</span><span className="cart-item-attr-value">{product.material || t("cart.notSpecified")}</span></div>
-                    <div className="cart-item-attr"><span className="cart-item-attr-label">{t("cart.weight")}</span><span className="cart-item-attr-value">{product.weight ? `${product.weight} g` : t("cart.notSpecified")}</span></div>
+                    {attrs.map(([label, value]) => (
+                      <div key={label} className="cart-item-attr"><span className="cart-item-attr-label">{label}</span><span className="cart-item-attr-value">{value}</span></div>
+                    ))}
                   </div>
-                  {variantLabel(item) && <div className="cart-item-variant">{variantLabel(item)}</div>}
+                  {variantLabel(item) && !isSizeVariant && <div className="cart-item-variant">{variantLabel(item)}</div>}
                   <div>
                     <span className="cart-item-price">&#8377;{price.toFixed(2)}</span>
                     {originalPrice > price && <span className="cart-item-original-price">&#8377;{originalPrice.toFixed(2)}</span>}
@@ -405,10 +418,10 @@ const Cart = () => {
           </div>
         )}
 
-        {/* Frequently Bought Together — below the checkout button */}
+        {/* Other products in stock — below the checkout button */}
         {!freqLoading && freqItemsToShow.length > 0 && (
           <div className="save-later-section">
-            <h3 className="save-later-title">{t("cart.frequentlyBoughtTogether")}</h3>
+            <h3 className="save-later-title">{t("productDetails.youMayAlsoLike")}</h3>
             <ProductRow>
               {freqItemsToShow.map((prod) => (
                 <ProductTray

@@ -276,7 +276,6 @@ public class CartServiceImpl implements CartService {
         result.put("finalAmount", Math.round(((double) result.get("totalPrice") + (double) result.get("deliveryCharge")) * 100.0) / 100.0);
         result.put("freeDeliveryEligible", deliveryCharge == 0.0 && !activeItems.isEmpty());
         result.put("freeDeliveryAbove", deliveryCharges.freeAbove());
-        result.put("deliveryDate", LocalDate.now().plusDays(4).toString());
         result.put("itemCount", activeItems.size());
         return result;
     }
@@ -325,13 +324,11 @@ public class CartServiceImpl implements CartService {
             detail.put("variant", variant);
         }
 
-        detail.put("deliveryEstimate", "Get it by " + LocalDate.now().plusDays(3 + (int)(Math.random() * 3)).toString());
-        detail.put("seller", "Cauvery Retail");
         return detail;
     }
 
     @Override
-    public List<Map<String, Object>> getFrequentlyBoughtTogether(User user) {
+    public List<Product> getCartSuggestions(User user) {
         Cart cart = getCart(user);
         if (cart.getItems().isEmpty()) return new ArrayList<>();
         Set<Long> existingIds = cart.getItems().stream()
@@ -342,14 +339,7 @@ public class CartServiceImpl implements CartService {
         return active.stream()
             .filter(p -> !existingIds.contains(p.getId()) && p.getStock() != null && p.getStock() > 0)
             .limit(4)
-            .map(p -> {
-                Map<String, Object> m = new HashMap<>();
-                m.put("id", p.getId());
-                m.put("name", p.getName());
-                m.put("price", p.getPrice());
-                m.put("image", p.getImages() != null && !p.getImages().isEmpty() ? p.getImages().get(0).getUrl() : null);
-                return m;
-            }).toList();
+            .toList();
     }
 
     @Override
@@ -413,15 +403,9 @@ public class CartServiceImpl implements CartService {
 
     @Override
     public List<Product> getFrequentlyBought(String authHeader) {
-        return getFrequentlyBoughtTogether(extractUserFromHeader(authHeader)).stream()
-                .map(m -> {
-                    Product p = new Product();
-                    p.setId((Long) m.get("id"));
-                    p.setName((String) m.get("name"));
-                    p.setPrice((Double) m.get("price"));
-                    return p;
-                })
-                .toList();
+        // The whole product, as the other listings send it: a card built from only the name and
+        // price showed every suggestion as out of stock, with no photo and no choice of size.
+        return getCartSuggestions(extractUserFromHeader(authHeader));
     }
 
     @Override
