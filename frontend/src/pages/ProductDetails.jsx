@@ -10,6 +10,7 @@ import { getLocalizedProduct } from "../services/i18nService";
 import { addToCartOrLogin } from "../utils/cartActions";
 import { trackViewItem } from "../utils/analytics";
 import { imgUrl } from "../utils/images";
+import { productMetaDescription, localizedMetaDescription } from "../utils/metaDescription";
 import Breadcrumb from "../components/Breadcrumb";
 import ProductTray from "../components/ProductTray";
 import ProductRow from "../components/ProductRow";
@@ -80,7 +81,7 @@ const ProductDetails = () => {
               shortDescription: l.shortDescription || p.shortDescription,
               description: l.description || p.description,
               metaTitle: l.metaTitle || p.metaTitle,
-              metaDescription: l.metaDescription || p.metaDescription,
+              metaDescription: localizedMetaDescription(l, p),
             } : p));
           }).catch(() => {});
         }
@@ -180,17 +181,7 @@ const ProductDetails = () => {
   // The seller's own return period; 7 days is the marketplace default. "No Returns" on the
   // product overrides it, the same way the order system decides.
   const returnDays = /no return/i.test(product.returnPolicy || "") ? 0 : (product.returnWindow ?? 7);
-  // Cut at a word boundary instead of mid-word, and fall back to a sentence that carries
-  // the site's real differentiator rather than a bare product name.
-  const trimAt = (text, max) => {
-    const t = (text || "").replace(/\s+/g, " ").trim();
-    if (t.length <= max) return t;
-    const cut = t.slice(0, max - 1);
-    return cut.slice(0, cut.lastIndexOf(" ") > 40 ? cut.lastIndexOf(" ") : cut.length).replace(/[,.;:\s]+$/, "") + "…";
-  };
-  const metaDescription = product.description
-    ? trimAt(product.description, 155)
-    : i18n.t("msgs.metaBuy", { name: product.name });
+  const metaDescription = productMetaDescription(product) || i18n.t("msgs.metaBuy", { name: product.name });
 
   // The seller's own search title wins when they wrote one; otherwise the product name.
   const pageTitle = product.metaTitle?.trim() || `${product.name} - Cauvery Store`;

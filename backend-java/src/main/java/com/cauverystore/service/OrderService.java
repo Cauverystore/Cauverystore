@@ -36,6 +36,16 @@ public class OrderService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private NoGstModeService noGstMode;
 
+    /** Tells the courier side about a cancellation once it is saved; null only in unit tests. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    org.springframework.context.ApplicationEventPublisher events;
+
+    private void announceCancelled(Order order) {
+        if (events != null && order.getShiprocketOrderId() != null) {
+            events.publishEvent(new OrderCancelledEvent(order.getId(), order.getShiprocketOrderId(), order.getTrackingNumber()));
+        }
+    }
+
     /** Gift wrap price, GST inside. Checkout shows the same figure. */
     public static final double GIFT_WRAP_CHARGE = 49.0;
 
@@ -684,6 +694,7 @@ public class OrderService {
                     cancelRefund = paymentService.processRefundForOrder(orderId, order.getTotalAmount(), "Order cancelled by admin");
                 }
                 notificationService.sendOrderCancelled(order, "Order cancelled by admin", cancelRefund);
+                announceCancelled(order);
                 break;
         }
 
@@ -736,6 +747,7 @@ public class OrderService {
 
         Order saved = orderRepo.save(order);
         notificationService.sendOrderCancelled(order, reason, refund);
+        announceCancelled(order);
         notificationService.createNotification(order.getUser().getId(), "ORDER",
                 "Order Cancelled",
                 "Your order #" + orderId + " has been cancelled successfully.");
@@ -1302,6 +1314,7 @@ public class OrderService {
                 "Order #" + orderId + " cancelled by admin", null);
 
         notificationService.sendOrderCancelled(order, "Order cancelled by admin", refund);
+        announceCancelled(order);
         notificationService.createNotification(order.getUser().getId(), "ORDER",
                 "Order Cancelled", "Your order #" + orderId + " has been cancelled by admin.");
         return saved;
