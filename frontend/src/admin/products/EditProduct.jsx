@@ -9,7 +9,7 @@ const EditProduct = () => {
   const navigate = useNavigate();
   const role = localStorage.getItem("role") || "";
   const [activeTab, setActiveTab] = useState(0);
-  const [form, setForm] = useState({ name: "", description: "", category: "", brand: "", price: "", mrp: "", stock: "", sku: "" });
+  const [form, setForm] = useState({ name: "", description: "", category: "", brand: "", price: "", mrp: "", stock: "", sku: "", packedGrams: "" });
   const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState([]);
 
@@ -31,6 +31,7 @@ const EditProduct = () => {
           mrp: prod.mrp || "",
           stock: prod.stock || "",
           sku: prod.sku || "",
+          packedGrams: prod.packageWeight ? Math.round(prod.packageWeight * 1000) : "",
         });
         setCategories(Array.isArray(catRes.data) ? catRes.data : []);
       } catch (err) { console.error(err); }
@@ -55,6 +56,7 @@ const EditProduct = () => {
         name: form.name, description: form.description,
         category: form.category ? { id: form.category } : null, brand: form.brand,
         price: parseFloat(form.price), mrp: parseFloat(form.mrp), stock: parseInt(form.stock), sku: form.sku,
+        packageWeight: form.packedGrams === "" ? null : Number(form.packedGrams) / 1000,
       });
       navigate(role === "SELLER" ? "/seller/products" : "/admin/products");
     } catch (err) { showMessage(err.response?.data?.error || "Failed to update product"); }
@@ -97,6 +99,8 @@ const EditProduct = () => {
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
           <div className="form-group"><label>Stock</label><input name="stock" type="number" value={form.stock || ""} onChange={handleChange} style={inputStyle} /></div>
           <div className="form-group"><label>SKU</label><input name="sku" value={form.sku || ""} onChange={handleChange} style={inputStyle} /></div>
+          <div className="form-group"><label>Packed weight of one item (grams)</label><input name="packedGrams" type="number" min="0" value={form.packedGrams} onChange={handleChange} placeholder="e.g. 300" style={inputStyle} />
+            <small style={{ color: "#475569" }}>Weigh it with its cover. This sets the delivery charge. If empty, 500 g is used.</small></div>
         </div>
       )}
       {activeTab === 3 && <ProductImagesSection productId={id} />}

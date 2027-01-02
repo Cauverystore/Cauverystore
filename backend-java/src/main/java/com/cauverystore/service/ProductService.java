@@ -797,6 +797,12 @@ public class ProductService {
           if (product.getManufacturer() != null) existing.setManufacturer(product.getManufacturer());
           if (product.getWarranty() != null) existing.setWarranty(product.getWarranty());
           if (product.getReturnPolicy() != null) existing.setReturnPolicy(product.getReturnPolicy());
+          // Parcel weight and size: they set the delivery charge and the courier booking. An edit
+          // used to drop them silently. Zero means "not known", and the default weight is used.
+          if (product.getWeight() != null && product.getWeight() >= 0) existing.setWeight(product.getWeight());
+          if (product.getPackageWeight() != null && product.getPackageWeight() >= 0) existing.setPackageWeight(product.getPackageWeight());
+          if (product.getDimensions() != null) existing.setDimensions(product.getDimensions());
+          if (product.getPackageDimensions() != null) existing.setPackageDimensions(product.getPackageDimensions());
           hsnClassificationService.validate(existing);
           if (priceOrCodeChanged) hsnClassificationService.checkPriceGap(existing);
           withdrawFromSaleIfUntaxable(existing);

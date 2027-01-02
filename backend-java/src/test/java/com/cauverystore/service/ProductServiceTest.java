@@ -184,6 +184,32 @@ class ProductServiceTest {
     }
 
     @Test
+    void updateProduct_shouldSaveTheParcelWeightAndSize() {
+        Product update = new Product();
+        update.setPackageWeight(0.3);
+        update.setPackageDimensions("30 x 25 x 3");
+        when(productRepo.findById(1L)).thenReturn(Optional.of(product));
+        when(productRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        Product result = productService.updateProduct(1L, update);
+
+        assertEquals(0.3, result.getPackageWeight());
+        assertEquals("30 x 25 x 3", result.getPackageDimensions());
+    }
+
+    @Test
+    void updateProduct_shouldKeepTheParcelWeight_whenAnEditLeavesItOutOrSendsANegative() {
+        product.setPackageWeight(0.3);
+        Product update = new Product();
+        when(productRepo.findById(1L)).thenReturn(Optional.of(product));
+        when(productRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        assertEquals(0.3, productService.updateProduct(1L, update).getPackageWeight());
+        update.setPackageWeight(-1.0);
+        assertEquals(0.3, productService.updateProduct(1L, update).getPackageWeight());
+    }
+
+    @Test
     void updateProduct_shouldKeepListingDetailsWhenAnEditLeavesThemOut() {
         product.setShortDescription("Keep me");
         product.setTechnicalSpecs("Keep these");
