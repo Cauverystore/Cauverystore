@@ -38,7 +38,7 @@ const tabs = [
   },
 ];
 
-const UPDATED = "10 October 2026";
+const UPDATED = "2 January 2027";
 
 const policies = {
   privacy: {

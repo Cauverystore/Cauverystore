@@ -1,6 +1,6 @@
 # Cauvery Store
 
-> Cauvery Store (cauverystore.in) is an online store based in Coimbatore, India. Customers shop clothing and other everyday products, pay online and get their order delivered to their door anywhere in India. It is a marketplace: products are listed by sellers that Cauvery Store has approved. It is not connected to the Cauvery emporiums in Karnataka or to other businesses that share the Cauvery name.
+> Cauvery Store (cauverystore.in) is an online store based in Coimbatore, India. Customers shop clothing and other everyday products, pay online and get their order delivered to their door anywhere in India. Products are sold by Cauvery Store unless a product page names another seller. It is not connected to the Cauvery emporiums in Karnataka or to other businesses that share the Cauvery name.
 
 ## Key facts
 - Based in Coimbatore, Tamil Nadu, India. Orders are delivered across India.

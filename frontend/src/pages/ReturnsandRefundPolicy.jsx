@@ -12,7 +12,7 @@ const dark = "#004F5C";
 const muted = "#4A5A5E";
 const border = "1px solid rgba(0, 120, 140, 0.14)";
 
-const LAST_UPDATED = "10 October 2026";
+const LAST_UPDATED = "2 January 2027";
 
 const sidebarLinks = [
   {
