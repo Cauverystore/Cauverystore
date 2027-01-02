@@ -195,7 +195,11 @@ const ProductDetails = () => {
     ? [mainThumb && `${mainThumb} 150w`, mainSrc && `${mainSrc} 600w`, mainZoom && `${mainZoom} 1200w`].filter(Boolean).join(", ")
     : undefined;
 
-  const schemaImages = [...(product.images || []), product.image].map(fullUrl).filter((u, i, all) => u && all.indexOf(u) === i);
+  // Search engines and link previews get the 1200px picture; older uploads without one keep the 600px.
+  const shareUrl = (img) => (img?.zoomUrl ? imgUrl(img.zoomUrl) : fullUrl(img));
+  const galleryImages = (product.images || []).map(shareUrl).filter(Boolean);
+  const schemaImages = [...new Set(galleryImages.length ? galleryImages : [fullUrl(product.image)].filter(Boolean))];
+  const shareImage = schemaImages[0] || siteDefaultImage;
 
   // Delivery terms for Google, matching the Shipping Policy and the checkout charge
   // (DeliveryChargeService): by parcel weight, for one unit of this product.
@@ -219,13 +223,13 @@ const ProductDetails = () => {
         <link rel="canonical" href={canonicalUrl} />
         <meta property="og:title" content={pageTitle} />
         <meta property="og:description" content={metaDescription} />
-        <meta property="og:image" content={fullUrl(product.images?.[0]) || fullUrl(product.image) || siteDefaultImage} />
+        <meta property="og:image" content={shareImage} />
         <meta property="og:type" content="product" />
         <meta property="og:url" content={canonicalUrl} />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={pageTitle} />
         <meta name="twitter:description" content={metaDescription} />
-        <meta name="twitter:image" content={fullUrl(product.images?.[0]) || fullUrl(product.image) || siteDefaultImage} />
+        <meta name="twitter:image" content={shareImage} />
       </Helmet>
       <script type="application/ld+json" dangerouslySetInnerHTML={{__html: safeJsonLd({
         "@context": "https://schema.org/",
